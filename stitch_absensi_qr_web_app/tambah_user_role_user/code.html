@@ -1,0 +1,265 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><meta content="web_dashboard" name="shell-type"><link href="https://fonts.googleapis.com" rel="preconnect"><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;800&amp;family=Figtree:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;700&amp;display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}.tabular-nums{font-variant-numeric:tabular-nums;}</style><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"ink":"#0E1A44","sky-hover":"#3A7FDD","surface-dim":"#e1d9cd","on-tertiary":"#ffffff","on-background":"#1e1b14","surface-bright":"#fff8f0","tertiary-container":"#c3ab25","surface-subtle":"#F2F5FD","status-alpha-text":"#A32016","surface-variant":"#e9e2d5","error-container":"#ffdad6","outline-variant":"#c6c5d0","mist":"#B9C4E8","on-secondary-fixed":"#001b3c","inverse-surface":"#343028","tertiary-fixed":"#fde25b","primary-container":"#0e1a44","outline":"#767680","status-hadir-bg":"#DFF7EA","inverse-primary":"#b9c4f8","primary-fixed":"#dde1ff","on-error-container":"#93000a","on-error":"#ffffff","sky":"#4A90F0","background":"#fff8f0","secondary-container":"#5b9eff","surface-container":"#f5ede0","status-sakit-bg":"#F1EBFF","inverse-on-surface":"#f8f0e3","surface":"#FFFFFF","status-hadir-text":"#0C6B41","status-terlambat-text":"#8A5300","status-alpha-bg":"#FFE1DE","status-izin-bg":"#E4EFFF","on-primary-container":"#7883b3","tertiary":"#6d5e00","error":"#ba1a1a","status-sakit-text":"#5B3FA8","secondary-fixed":"#d6e3ff","secondary":"#005eb5","surface-tint":"#DCEBFF","on-secondary":"#ffffff","surface-container-low":"#fbf3e6","on-surface":"#1e1b14","secondary-fixed-dim":"#a8c8ff","on-tertiary-container":"#4a3f00","border-strong":"#C3CEE8","on-primary-fixed":"#0c1842","on-secondary-container":"#00356a","primary-fixed-dim":"#b9c4f8","status-izin-text":"#1C4E9E","on-primary-fixed-variant":"#3a4470","border":"#DCE3F5","ink-muted":"#5F6C92","on-primary":"#ffffff","paper":"#FFF7EA","primary":"#000215","sky-tint":"#E4EFFF","on-secondary-fixed-variant":"#00468a","ink-soft":"#3D4A7A","butter":"#FFE45C","on-surface-variant":"#45464f","lilac":"#B8A6FF","pink":"#FF8AD0","tertiary-fixed-dim":"#e0c641","on-tertiary-fixed-variant":"#524600","surface-container-lowest":"#ffffff","surface-container-highest":"#e9e2d5","status-terlambat-bg":"#FFF0D1","saffron":"#FFB020","tomato":"#FF5A4E","on-tertiary-fixed":"#211b00","mint":"#21B573","surface-container-high":"#efe7db"},borderRadius:{"DEFAULT":"1rem","md":"1rem","lg":"1.5rem","xl":"2rem","full":"9999px"},fontFamily:{"display":["Bricolage Grotesque","sans-serif"],"body":["Figtree","sans-serif"]}}}}</script></head><body class="bg-paper font-body text-ink min-h-screen antialiased"><aside class="fixed left-0 top-0 h-screen w-[264px] shrink-0 bg-ink z-50 flex flex-col justify-between py-6 px-4 shadow-[4px_0_0_rgba(14,26,68,0.06)] overflow-y-auto"><div class="flex flex-col gap-7"><div class="flex items-center gap-2.5 px-2"><div class="w-10 h-10 rounded-2xl bg-ink-soft/40 border border-white/10 flex items-center justify-center p-2 shrink-0 shadow-[0_2px_0_rgba(0,0,0,0.2)]"><svg class="w-full h-full" fill="none" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect fill="#4A90F0" height="8" rx="2.5" width="8" x="3" y="3"></rect><rect fill="#FFE45C" height="8" rx="2.5" width="8" x="13" y="3"></rect><rect fill="#FFE45C" height="8" rx="2.5" width="8" x="3" y="13"></rect><rect fill="#4A90F0" height="8" rx="2.5" width="8" x="13" y="13"></rect></svg></div><div class="flex items-center tracking-[-0.035em]"><span class="font-display font-extrabold text-[22px] text-white">Absensi</span><span class="font-display font-extrabold text-[22px] text-sky">QR</span></div></div><div class="flex flex-col gap-6"><nav class="flex flex-col gap-1.5"><a class="flex items-center gap-3 px-4 h-[44px] rounded-xl text-mist hover:bg-ink-soft hover:text-white transition-all text-[14px] font-bold" data-path="dashboard" href="#"><span class="material-symbols-outlined text-[20px]">grid_view</span><span>Dashboard</span></a><a class="flex items-center gap-3 px-4 h-[44px] rounded-xl text-mist hover:bg-ink-soft hover:text-white transition-all text-[14px] font-bold" data-path="rekap-absensi" href="#"><span class="material-symbols-outlined text-[20px]">calendar_today</span><span>Rekap Absensi</span></a><a class="flex items-center gap-3 px-4 h-[44px] rounded-xl bg-butter text-ink font-extrabold transition-all text-[14px] shadow-[0_2px_0_rgba(0,0,0,0.1)]" data-path="manajemen-user" href="#"><span class="material-symbols-outlined text-[20px] text-ink">group</span><span class="text-[14px] text-ink font-extrabold">Manajemen User</span></a><a class="flex items-center justify-between px-4 h-[44px] rounded-xl text-mist hover:bg-ink-soft hover:text-white transition-all text-[14px] font-bold" data-path="chat" href="#"><div class="flex items-center gap-3"><span class="material-symbols-outlined text-[20px]">chat_bubble</span><span>Chat</span></div><span class="bg-tomato text-ink text-[11px] font-extrabold px-2 py-0.5 rounded-full min-w-[20px] text-center leading-none shadow-[0_2px_0_rgba(163,32,22,0.35)] tabular-nums">3</span></a></nav><div class="flex flex-col gap-1"><div class="px-4 pt-2 pb-1 font-extrabold text-mist/70 text-[11px] tracking-wider uppercase font-body">PENGATURAN</div><nav class="flex flex-col gap-1.5"><a class="flex items-center gap-3 px-4 h-[42px] rounded-xl text-mist hover:bg-ink-soft hover:text-white transition-all text-[14px] font-bold" data-path="lokasi-dan-qr" href="#"><span class="material-symbols-outlined text-[20px]">qr_code_2</span><span>Lokasi &amp; QR</span></a><a class="flex items-center gap-3 px-4 h-[42px] rounded-xl text-mist hover:bg-ink-soft hover:text-white transition-all text-[14px] font-bold" data-path="shift" href="#"><span class="material-symbols-outlined text-[20px]">schedule</span><span>Shift</span></a><a class="flex items-center gap-3 px-4 h-[42px] rounded-xl text-mist hover:bg-ink-soft hover:text-white transition-all text-[14px] font-bold" data-path="hari-libur" href="#"><span class="material-symbols-outlined text-[20px]">event_busy</span><span>Hari Libur</span></a><a class="flex items-center gap-3 px-4 h-[42px] rounded-xl text-mist hover:bg-ink-soft hover:text-white transition-all text-[14px] font-bold" data-path="umum" href="#"><span class="material-symbols-outlined text-[20px]">settings</span><span>Umum</span></a></nav><div class="mt-3 pt-3 border-t border-ink-soft/40"><div class="bg-white/10 hover:bg-white/15 border border-white/10 rounded-2xl p-2.5 flex items-center justify-between transition-all cursor-pointer group shadow-sm"><div class="flex items-center gap-2.5 min-w-0"><div class="w-10 h-10 rounded-full bg-sky-tint text-ink font-extrabold text-[13px] flex items-center justify-center shrink-0 ring-2 ring-white/20 font-display">BS</div><div class="flex flex-col min-w-0"><span class="font-bold text-white text-[13px] truncate leading-tight group-hover:text-white">Budi Santoso</span><span class="font-semibold text-mist text-[11px] leading-tight">Admin</span></div></div><span class="material-symbols-outlined text-[18px] text-mist/70 group-hover:text-white transition-colors shrink-0">unfold_more</span></div></div></div></div></div><div class="px-2 pt-2 border-t border-ink-soft/40 flex flex-col gap-2.5">
+  <div class="flex items-center justify-between text-[11px] font-body font-extrabold text-mist/80 tracking-wider uppercase">
+    
+    
+  </div>
+</div></aside><div class="pl-[264px] min-h-screen flex flex-col"><main class="relative w-full flex-1 px-8 py-7 max-w-[1440px] mx-auto"><div class="flex flex-col w-full">
+<div class="w-full max-w-[860px] mx-auto pb-16">
+<!-- Top Back Navigation -->
+<div class="mb-6">
+<a class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border hover:border-ink text-ink font-bold text-[14px] transition-all shadow-sm group" href="#"><span class="material-symbols-outlined text-[18px] transition-transform group-hover:-translate-x-1">arrow_back</span><span>Kembali ke daftar</span></a>
+</div>
+<!-- Header Section -->
+<div class="mb-8">
+<h1 class="font-display font-extrabold text-[32px] tracking-[-0.035em] leading-none text-ink">Tambah User</h1>
+<p class="font-body font-normal text-[14px] leading-relaxed text-ink-muted mt-2">Buat akun karyawan baru dengan konfigurasi akses dan jadwal presensi.</p>
+</div>
+<!-- Form Cards Wrapper -->
+<form class="flex flex-col gap-6" onsubmit="event.preventDefault();">
+<!-- CARD 1: AKUN -->
+<section class="bg-surface rounded-lg p-7 border border-border shadow-[0_8px_0_rgba(14,26,68,0.10)] transition-all">
+<div class="flex items-start justify-between pb-5 mb-6 border-b border-surface-subtle"><div>
+<h3 class="font-display font-extrabold text-[20px] text-ink tracking-[-0.02em] leading-tight">Akun</h3>
+<p class="font-body font-normal text-[13px] text-ink-muted mt-0.5 leading-normal">Informasi kredensial login dan hak akses pengguna.</p>
+</div></div>
+<div class="flex flex-col gap-5">
+<!-- Field: Nama Lengkap -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-ink flex items-center gap-1" for="nama_lengkap">
+              Nama Lengkap
+              <span class="text-tomato font-black">*</span>
+</label>
+<div class="relative">
+<input class="w-full h-[52px] px-4 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink placeholder:text-mist/90 outline-none transition-all" id="nama_lengkap" placeholder="Contoh: Budi Santoso" required="" type="text">
+</div>
+</div>
+<!-- Field: NIP / Email -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-ink flex items-center gap-1" for="nip_email">
+              NIP / Email
+              <span class="text-tomato font-black">*</span>
+</label>
+<div class="relative">
+<div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-ink-muted">
+<span class="material-symbols-outlined text-[20px]">alternate_email</span>
+</div>
+<input class="w-full h-[52px] pl-11 pr-4 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink placeholder:text-mist/90 outline-none transition-all" id="nip_email" placeholder="karyawan@perusahaan.com atau NIP 2026..." required="" type="text">
+</div>
+<p class="font-body font-normal text-[12px] text-ink-muted flex items-center gap-1.5 mt-0.5">
+<span class="material-symbols-outlined text-[15px] text-ink-soft">info</span>
+              Harus unik dan aktif untuk login ke aplikasi presensi
+            </p>
+</div>
+<!-- Field: Role Segmented Control -->
+<div class="flex flex-col gap-2 pt-1">
+<label class="font-label-md text-label-md text-ink flex items-center gap-1">
+              Role Pengguna
+              <span class="text-tomato font-black">*</span>
+</label>
+<div class="inline-flex items-center p-1.5 rounded-2xl bg-[#F0F5FF] border border-[#E4EFFF] max-w-sm w-full"><button class="flex-1 py-2.5 px-6 rounded-full bg-ink text-white font-label-md text-label-md shadow-[0_2px_4px_rgba(14,26,68,0.15)] flex items-center justify-center gap-2 cursor-pointer transition-all" type="button"><span class="material-symbols-outlined text-[18px]">person</span><span class="font-extrabold">User</span></button><button class="flex-1 py-2.5 px-6 rounded-full text-ink-muted hover:text-ink font-label-md text-label-md flex items-center justify-center gap-2 cursor-pointer transition-all bg-transparent border-0" type="button"><span class="material-symbols-outlined text-[18px] text-ink-muted">shield</span><span class="font-bold">Admin</span></button></div>
+<p class="font-body font-normal text-[12px] text-ink-muted">Peran User memiliki hak akses melakukan scan QR presensi dan chat admin.</p>
+</div>
+<!-- Field: Foto Profil -->
+<div class="flex flex-col gap-2 pt-2">
+<label class="font-label-md text-label-md text-ink">Foto Profil <span class="font-normal text-ink-muted text-caption">(Opsional)</span></label>
+<div class="flex items-center gap-5 p-3 rounded-2xl bg-surface-subtle/60 border border-dashed border-border-strong/70">
+<div class="w-16 h-16 rounded-full bg-mist/30 text-ink-soft flex items-center justify-center font-display font-extrabold text-[22px] shrink-0 border-2 border-white shadow-sm overflow-hidden">
+<span class="material-symbols-outlined text-[32px] text-ink-soft/70">account_circle</span>
+</div>
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center gap-3"><button class="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-surface hover:bg-surface-tint/20 border border-border-strong text-ink font-body font-bold text-[13px] shadow-[0_2px_0_rgba(14,26,68,0.06)] active:translate-y-0.5 active:shadow-none transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">upload_file</span>
+<span>Pilih foto</span>
+</button>
+<span class="font-body font-normal text-[12px] text-ink-muted">Format JPG, PNG, atau WebP, maks. 2 MB</span></div>
+</div>
+</div>
+</div>
+<!-- Field: Password Awal -->
+<div class="flex flex-col gap-1.5 pt-1">
+<label class="font-label-md text-label-md text-ink flex items-center gap-1" for="password_awal">
+              Password Awal
+              <span class="text-tomato font-black">*</span>
+</label>
+<div class="relative">
+<input class="w-full h-[52px] pl-4 pr-12 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink tracking-widest outline-none transition-all tabular-nums" id="password_awal" required="" type="password" value="" placeholder="Masukkan password awal">
+<button class="absolute inset-y-0 right-0 pr-4 flex items-center text-ink-muted hover:text-ink cursor-pointer transition-colors" onclick="const p = document.getElementById('password_awal'); p.type = p.type === 'password' ? 'text' : 'password'; this.querySelector('span').innerText = p.type === 'password' ? 'visibility' : 'visibility_off';" type="button">
+<span class="material-symbols-outlined text-[20px]">visibility</span>
+</button>
+</div><p class="font-body font-normal text-[12px] text-ink-muted mt-0.5">User wajib menggantinya saat login pertama</p>
+
+</div>
+</div>
+</section>
+<!-- CARD 2: DATA PROFIL -->
+<section class="bg-surface rounded-lg p-7 border border-border shadow-[0_8px_0_rgba(14,26,68,0.10)] transition-all">
+<div class="flex items-start justify-between pb-5 mb-6 border-b border-surface-subtle"><div>
+<h3 class="font-display font-extrabold text-[20px] text-ink tracking-[-0.02em] leading-tight">Data profil</h3>
+<p class="font-body font-normal text-[13px] text-ink-muted mt-0.5 leading-normal">Atribut kepegawaian dan struktur organisasi.</p>
+</div>
+<span class="px-3 py-1 rounded-full bg-surface-subtle text-ink-muted font-body font-bold text-[12px]">Semua opsional</span></div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+<!-- Col 1 -->
+<div class="flex flex-col gap-4">
+<!-- NIK -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-ink" for="nik">Nomor Induk Karyawan (NIK)</label>
+<input class="w-full h-[52px] px-4 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink placeholder:text-mist/90 outline-none transition-all tabular-nums" id="nik" maxlength="16" placeholder="Contoh: KRY-2024-0891" type="text">
+</div>
+<!-- Departemen -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-ink" for="departemen">Departemen</label>
+<input class="w-full h-[52px] px-4 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink placeholder:text-mist/90 outline-none transition-all" id="departemen" placeholder="Contoh: Operasional &amp; Logistik" type="text">
+</div>
+<!-- Atasan Langsung -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-ink" for="atasan">Atasan Langsung</label>
+<input class="w-full h-[52px] px-4 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink placeholder:text-mist/90 outline-none transition-all" id="atasan" placeholder="Contoh: Bambang Wicaksono" type="text">
+</div>
+</div>
+<!-- Col 2 -->
+<div class="flex flex-col gap-4">
+<!-- Jabatan -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-ink" for="jabatan">Jabatan</label>
+<input class="w-full h-[52px] px-4 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink placeholder:text-mist/90 outline-none transition-all" id="jabatan" placeholder="Contoh: Staff Operasional" type="text">
+</div>
+<!-- Penempatan -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-ink" for="penempatan">Penempatan</label>
+<input class="w-full h-[52px] px-4 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink placeholder:text-mist/90 outline-none transition-all" id="penempatan" placeholder="Contoh: HQ Jakarta (WFO)" type="text">
+</div>
+<!-- Catatan Profil Banner -->
+<div class="mt-auto p-4 rounded-2xl bg-[#F0F5FF] border border-[#E4EFFF] flex items-start gap-3.5"><div class="w-8 h-8 rounded-full bg-sky flex items-center justify-center shrink-0 text-white shadow-sm"><span class="material-symbols-outlined text-[18px]">info</span></div><div class="flex flex-col gap-0.5 min-w-0"><h4 class="font-display font-extrabold text-[14px] text-ink leading-snug">Visibilitas Karyawan</h4><p class="font-body font-medium text-[12px] text-ink-soft leading-relaxed">Data profil tampil di halaman Setting karyawan (hanya baca).</p></div></div>
+</div>
+</div>
+</section>
+<!-- CARD 3: JADWAL KERJA -->
+<section class="bg-surface rounded-lg p-7 border border-border shadow-[0_8px_0_rgba(14,26,68,0.10)] transition-all">
+<div class="pb-5 mb-6 border-b border-surface-subtle"><h3 class="font-display font-extrabold text-[20px] text-ink tracking-[-0.02em] leading-tight">Jadwal kerja</h3>
+<p class="font-body font-normal text-[13px] text-ink-muted mt-0.5 leading-normal">Atur hari operasional dan shift default karyawan.</p></div>
+<div class="flex flex-col gap-6">
+<!-- Row 2 Datepickers -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+<!-- Tanggal Mulai -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-ink flex items-center gap-1" for="tgl_mulai">
+                Tanggal Mulai Kerja
+                <span class="text-tomato font-black">*</span>
+</label>
+<div class="relative">
+<input class="w-full h-[52px] pl-4 pr-11 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink outline-none transition-all tabular-nums" id="tgl_mulai" required="" type="text" value="1 Des 2026">
+<div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-ink">
+<span class="material-symbols-outlined text-[20px]">calendar_today</span>
+</div>
+</div>
+</div>
+<!-- Tanggal Berhenti -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-ink" for="tgl_berhenti">
+                Tanggal Berhenti <span class="font-normal text-ink-muted text-caption">(Opsional)</span>
+</label>
+<div class="relative">
+<input class="w-full h-[52px] pl-4 pr-11 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink placeholder:text-mist/90 outline-none transition-all tabular-nums" id="tgl_berhenti" placeholder="Pilih tanggal jika kontrak" type="text">
+<div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-ink-muted">
+<span class="material-symbols-outlined text-[20px]">event_busy</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Section: Hari Kerja -->
+<div class="flex flex-col gap-2.5">
+<div>
+<label class="font-label-md text-label-md text-ink flex items-center gap-1">
+                Hari Kerja Aktif
+                <span class="text-tomato font-black">*</span>
+</label>
+<p class="font-body font-normal text-[12px] text-ink-muted mt-0.5">Hari di mana karyawan terjadwal presensi. Hari tidak terpilih akan dianggap libur.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2.5 pt-1"><!-- Senin (Checked) -->
+<label class="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-ink text-surface font-body font-extrabold text-[13px] cursor-pointer shadow-[0_2px_0_rgba(14,26,68,0.22)] select-none">
+<input checked="" class="hidden" type="checkbox">
+<span class="material-symbols-outlined text-[18px] text-butter">check_circle</span>
+<span>Senin</span>
+</label>
+<!-- Selasa (Checked) -->
+<label class="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-ink text-surface font-body font-extrabold text-[13px] cursor-pointer shadow-[0_2px_0_rgba(14,26,68,0.22)] select-none">
+<input checked="" class="hidden" type="checkbox">
+<span class="material-symbols-outlined text-[18px] text-butter">check_circle</span>
+<span>Selasa</span>
+</label>
+<!-- Rabu (Checked) -->
+<label class="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-ink text-surface font-body font-extrabold text-[13px] cursor-pointer shadow-[0_2px_0_rgba(14,26,68,0.22)] select-none">
+<input checked="" class="hidden" type="checkbox">
+<span class="material-symbols-outlined text-[18px] text-butter">check_circle</span>
+<span>Rabu</span>
+</label>
+<!-- Kamis (Checked) -->
+<label class="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-ink text-surface font-body font-extrabold text-[13px] cursor-pointer shadow-[0_2px_0_rgba(14,26,68,0.22)] select-none">
+<input checked="" class="hidden" type="checkbox">
+<span class="material-symbols-outlined text-[18px] text-butter">check_circle</span>
+<span>Kamis</span>
+</label>
+<!-- Jumat (Checked) -->
+<label class="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-ink text-surface font-body font-extrabold text-[13px] cursor-pointer shadow-[0_2px_0_rgba(14,26,68,0.22)] select-none">
+<input checked="" class="hidden" type="checkbox">
+<span class="material-symbols-outlined text-[18px] text-butter">check_circle</span>
+<span>Jumat</span>
+</label>
+<!-- Sabtu (Checked) -->
+<label class="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-ink text-surface font-body font-extrabold text-[13px] cursor-pointer shadow-[0_2px_0_rgba(14,26,68,0.22)] select-none">
+<input checked="" class="hidden" type="checkbox">
+<span class="material-symbols-outlined text-[18px] text-butter">check_circle</span>
+<span>Sabtu</span>
+</label>
+<!-- Minggu (Unchecked) -->
+<label class="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-surface border-2 border-border text-ink-muted hover:border-ink font-body font-bold text-[13px] cursor-pointer select-none transition-all">
+<input class="hidden" type="checkbox">
+<span class="material-symbols-outlined text-[18px] text-mist">radio_button_unchecked</span>
+<span>Minggu</span>
+</label></div>
+</div>
+<!-- Section: Shift Default -->
+<div class="flex flex-col gap-1.5 pt-1">
+<label class="font-label-md text-label-md text-ink flex items-center gap-1" for="shift_default">
+              Shift Default
+              <span class="text-tomato font-black">*</span>
+</label>
+<div class="relative">
+<div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-ink">
+<span class="material-symbols-outlined text-[20px]">schedule</span>
+</div>
+<select class="w-full h-[52px] pl-11 pr-10 rounded-md border-2 border-border focus:border-ink focus:ring-4 focus:ring-sky/20 bg-surface font-body-md text-body-md text-ink font-bold outline-none transition-all appearance-none cursor-pointer tabular-nums" id="shift_default">
+<option selected="" value="pagi">Pagi (08:00 - 17:00)</option>
+<option value="siang">Siang (13:00 - 21:00)</option>
+<option value="malam">Malam (21:00 - 06:00)</option>
+<option value="fleksibel">Fleksibel (8 Jam Kerja)</option>
+</select>
+<div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-ink-muted">
+<span class="material-symbols-outlined text-[20px]">expand_more</span>
+</div>
+</div>
+<p class="font-body font-normal text-[12px] text-ink-muted mt-0.5">Shift ini akan otomatis diterapkan pada hari kerja yang dipilih.</p>
+</div>
+</div>
+</section>
+<!-- Action Buttons Footer -->
+<div class="flex items-center justify-end gap-3.5 pt-4"><a class="h-12 px-6 rounded-full bg-surface border-2 border-border-strong text-ink font-body font-extrabold text-[15px] shadow-[0_4px_0_rgba(14,26,68,0.08)] hover:bg-surface-subtle active:translate-y-0.5 active:shadow-[0_2px_0_rgba(14,26,68,0.08)] flex items-center justify-center transition-all" href="#">
+          Batal
+        </a>
+<button class="h-12 px-8 rounded-full bg-ink text-surface font-body font-extrabold text-[15px] shadow-[0_4px_0_rgba(14,26,68,0.22)] hover:bg-ink-soft active:translate-y-0.5 active:shadow-[0_2px_0_rgba(14,26,68,0.22)] flex items-center justify-center gap-2 cursor-pointer transition-all" type="submit">
+<span class="material-symbols-outlined text-[20px] text-butter">person_add</span>
+<span>Simpan User</span>
+</button></div>
+</form>
+</div>
+</div></main></div>
+<wps-translate-entry></wps-translate-entry><wps-translate-entry></wps-translate-entry>
+
+
+
+
+
+</body></html>

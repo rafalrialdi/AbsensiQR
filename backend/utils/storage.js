@@ -1,0 +1,96 @@
+const { supabase, BUCKET } = require('../config/supabase');
+const { v4: uuidv4 } = require('uuid');
+const path = require('path');
+
+/**
+ * Upload file to Supabase Storage
+ * @param {Buffer} fileBuffer - File buffer
+ * @param {string} folder - Folder path (e.g., 'foto-absen/2026/11')
+ * @param {string} originalName - Original file name
+ * @param {string} contentType - MIME type
+ * @returns {Promise<{path: string, error: string|null}>}
+ */
+async function uploadFile(fileBuffer, folder, originalName, contentType) {
+  const ext = path.extname(originalName).toLowerCase() || '.bin';
+  const fileName = `${uuidv4()}${ext}`;
+  const filePath = `${folder}/${fileName}`;
+
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .upload(filePath, fileBuffer, {
+      contentType,
+      upsert: false,
+    });
+
+  if (error) {
+    console.error('Supabase upload error:', error);
+    return { path: null, error: error.message };
+  }
+
+  return { path: filePath, error: null };
+}
+
+/**
+ * Delete file from Supabase Storage
+ * @param {string} filePath - File path in bucket
+ */
+async function deleteFile(filePath) {
+  if (!filePath) return;
+
+  const { error } = await supabase.storage.from(BUCKET).remove([filePath]);
+  if (error) {
+    console.error('Supabase delete error:', error);
+  }
+}
+
+/**
+ * Generate signed URL for a file (10 minutes = 600 seconds)
+ * @param {string} filePath - File path in bucket
+ * @param {number} expiresIn - Seconds (default 600)
+ * @returns {Promise<string|null>}
+ */
+async function getSignedUrl(filePath, expiresIn = 600) {
+  if (!filePath) return null;
+
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(filePath, expiresIn);
+
+  if (error) {
+    console.error('Supabase signed URL error:', error);
+    return null;
+  }
+
+  return data.signedUrl;
+}
+
+/**
+ * Generate signed URLs for multiple files
+ * @param {string[]} filePaths - Array of file paths
+ * @param {number} expiresIn - Seconds (default 600)
+ * @returns {Promise<Object>} Map of path -> signedUrl
+ */
+async function getSignedUrls(filePaths, expiresIn = 600) {
+  const validPaths = filePaths.filter(Boolean);
+  if (validPaths.length === 0) return {};
+
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrls(validPaths, expiresIn);
+
+  if (error) {
+    console.error('Supabase batch signed URL error:', error);
+    return {};
+  }
+
+  const result = {};
+  data.forEach((item) => {
+    if (item.signedUrl) {
+      result[item.path] = item.signedUrl;
+    }
+  });
+
+  return result;
+}
+
+module.exports = { uploadFile, deleteFile, getSignedUrl, getSignedUrls };

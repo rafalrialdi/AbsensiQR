@@ -1,0 +1,31 @@
+import { io } from 'socket.io-client';
+import { getAuthToken } from './auth';
+
+let socketInstance = null;
+
+export function getSocket() {
+  const token = getAuthToken();
+  if (!token) return null;
+
+  if (socketInstance) {
+    if (!socketInstance.connected) {
+      socketInstance.auth = { token };
+      socketInstance.connect();
+    }
+    return socketInstance;
+  }
+
+  socketInstance = io('/', {
+    auth: { token },
+    transports: ['websocket', 'polling'],
+  });
+
+  return socketInstance;
+}
+
+export function disconnectSocket() {
+  if (socketInstance) {
+    socketInstance.disconnect();
+    socketInstance = null;
+  }
+}

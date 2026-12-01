@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #FFF7EA;
+  --color-ink: #0E1A44;
+  --color-ink-soft: #3D4A7A;
+  --color-ink-muted: #5F6C92;
+  --color-mist: #B9C4E8;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F2F5FD;
+  --color-surface-tint: #DCEBFF;
+  --color-surface-container: #F5EDE0;
+  --color-border: #DCE3F5;
+  --color-border-strong: #C3CEE8;
+
+  --color-sky: #4A90F0;
+  --color-sky-hover: #3A7FDD;
+  --color-sky-tint: #E4EFFF;
+
+  --color-butter: #FFE45C;
+  --color-tomato: #FF5A4E;
+  --color-saffron: #FFB020;
+  --color-pink: #FF8AD0;
+  --color-lilac: #B8A6FF;
+  --color-mint: #21B573;
+
+  --color-status-hadir-bg: #DFF7EA;
+  --color-status-hadir-text: #0C6B41;
+  --color-status-terlambat-bg: #FFF0D1;
+  --color-status-terlambat-text: #8A5300;
+  --color-status-izin-bg: #E4EFFF;
+  --color-status-izin-text: #1C4E9E;
+  --color-status-sakit-bg: #F1EBFF;
+  --color-status-sakit-text: #5B3FA8;
+  --color-status-alpha-bg: #FFE1DE;
+  --color-status-alpha-text: #A32016;
+  --color-status-libur-bg: #E7EBF7;
+  --color-status-libur-text: #3D4A7A;
+
+  --font-display: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
+  --font-sans: "Figtree", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --shadow-card: 0 8px 0 rgba(14, 26, 68, 0.10);
+  --shadow-card-physical: 0 12px 0 rgba(14, 26, 68, 0.08), 0 20px 32px -8px rgba(14, 26, 68, 0.06);
+  --shadow-btn: 0 4px 0 rgba(14, 26, 68, 0.22);
+  --shadow-btn-subtle: 0 2px 0 rgba(14, 26, 68, 0.08);
+}
+
+@layer base {
+  html, body {
+    background-color: #FFF7EA;
+    color: #0E1A44;
+    font-family: "Figtree", system-ui, sans-serif;
+    margin: 0;
+    padding: 0;
+  }
+
+  h1, h2, .font-display {
+    font-family: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.bg-polka {
+  background-image: radial-gradient(#0E1A44 1.8px, transparent 1.8px);
+  background-size: 14px 14px;
+}
+
+/* Loading state untuk non-GET buttons sesuai frontend.md */
+button:disabled,
+button[aria-busy="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Skeleton Shimmer Loader sesuai frontend.md */
+:root {
+  --skeleton-base: #e9e2d5;
+  --skeleton-highlight: #fff8f0;
+}
+
+.skeleton {
+  display: block;
+  background-color: var(--skeleton-base);
+  background-image: linear-gradient(
+    90deg,
+    var(--skeleton-base) 0%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton-base) 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  border-radius: 8px;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

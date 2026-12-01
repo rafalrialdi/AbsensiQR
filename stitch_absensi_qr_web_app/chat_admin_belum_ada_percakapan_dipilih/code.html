@@ -1,0 +1,291 @@
+<!DOCTYPE html><html lang="id"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<meta content="web_dashboard" name="shell-type">
+<title>Admin Chat - AbsensiQR</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;800&amp;family=Figtree:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "paper": "#FFF7EA",
+            "ink": "#0E1A44",
+            "ink-soft": "#3D4A7A",
+            "ink-muted": "#5F6C92",
+            "surface": "#FFFFFF",
+            "surface-subtle": "#F2F5FD",
+            "surface-tint": "#E4EFFF",
+            "butter": "#FFE45C",
+            "saffron": "#FFB020",
+            "tomato": "#FF5A4E",
+            "mint": "#21B573",
+            "sky": "#4A90F0",
+            "sky-tint": "#E4EFFF",
+            "mist": "#B9C4E8",
+            "border": "#DCE3F5",
+            "border-strong": "#C3CEE8",
+            "secondary": "#005eb5",
+            "secondary-fixed": "#d6e3ff",
+            "status-hadir-bg": "#DFF7EA",
+            "status-hadir-text": "#0C6B41",
+            "status-sakit-bg": "#F1EBFF",
+            "status-sakit-text": "#5B3FA8",
+            "status-alpha-bg": "#FFE1DE",
+            "status-alpha-text": "#A32016",
+            "pink": "#FF8AD0",
+            "lilac": "#B8A6FF"
+          },
+          fontFamily: {
+            "display": ["Bricolage Grotesque", "sans-serif"],
+            "body": ["Figtree", "sans-serif"]
+          },
+          borderRadius: {
+            "DEFAULT": "1rem",
+            "md": "1rem",
+            "lg": "1.5rem",
+            "xl": "2rem",
+            "2xl": "2rem",
+            "full": "9999px"
+          },
+          boxShadow: {
+            "card": "0 8px 0 rgba(14,26,68,0.08), 0 2px 4px rgba(14,26,68,0.04)",
+            "card-strong": "0 8px 0 rgba(14,26,68,0.16)",
+            "button": "0 4px 0 rgba(14,26,68,0.22)",
+            "button-light": "0 3px 0 rgba(14,26,68,0.10)",
+            "button-pressed": "0 1px 0 rgba(14,26,68,0.22)",
+            "bubble": "0 4px 0 rgba(14,26,68,0.06)",
+            "bubble-ink": "0 5px 0 rgba(14,26,68,0.24)"
+          }
+        }
+      }
+    };
+  </script>
+<style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #FFF7EA;
+      }
+      body {
+        overscroll-behavior: none;
+      }
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(14, 26, 68, 0.15);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(14, 26, 68, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-paper font-body text-ink min-h-screen antialiased flex">
+<!-- SIDEBAR ADMIN STICKY -->
+<aside class="fixed left-0 top-0 h-full w-[84px] bg-ink z-50 flex flex-col justify-between items-center py-5 shadow-[4px_0_0_rgba(14,26,68,0.12)]"><div class="flex flex-col items-center w-full gap-5"><div class="w-11 h-11 rounded-xl bg-transparent flex items-center justify-center flex-shrink-0 cursor-pointer" title="AbsensiQR"><div class="grid grid-cols-2 gap-1 w-6 h-6"><div class="w-2.5 h-2.5 rounded-sm bg-[#B9C4E8]"></div><div class="w-2.5 h-2.5 rounded-sm bg-[#4A90F0]"></div><div class="w-2.5 h-2.5 rounded-sm bg-[#4A90F0]"></div><div class="w-2.5 h-2.5 rounded-sm bg-[#FFE45C]"></div></div></div><nav class="flex flex-col items-center gap-2 w-full px-3"><a class="w-12 h-12 rounded-xl flex items-center justify-center text-mist hover:bg-ink-soft/60 hover:text-surface transition-all" data-path="dashboard" href="#" title="Dashboard"><span class="material-symbols-outlined text-[20px]">grid_view</span></a><a class="w-12 h-12 rounded-xl flex items-center justify-center text-mist hover:bg-ink-soft/60 hover:text-surface transition-all" data-path="rekap-absensi" href="#" title="Rekap Absensi"><span class="material-symbols-outlined text-[20px]">event_available</span></a><a class="w-12 h-12 rounded-xl flex items-center justify-center text-mist hover:bg-ink-soft/60 hover:text-surface transition-all" data-path="manajemen-user" href="#" title="Manajemen User"><span class="material-symbols-outlined text-[20px]">group</span></a><a aria-current="page" class="relative w-12 h-12 rounded-xl bg-butter text-ink flex items-center justify-center shadow-[0_3px_0_rgba(14,26,68,0.25)] transition-all" data-path="chat" href="#" title="Chat"><span class="material-symbols-outlined text-[20px] text-ink">chat_bubble</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-tomato ring-2 ring-butter"></span></a></nav><div class="w-8 h-[1px] bg-ink-soft/40 my-1"></div><nav class="flex flex-col items-center gap-2 w-full px-3"><a class="w-12 h-12 rounded-xl flex items-center justify-center text-mist hover:bg-ink-soft/60 hover:text-surface transition-all" data-path="lokasi-qr" href="#" title="Lokasi &amp; QR"><span class="material-symbols-outlined text-[20px]">pin_drop</span></a><a class="w-12 h-12 rounded-xl flex items-center justify-center text-mist hover:bg-ink-soft/60 hover:text-surface transition-all" data-path="shift" href="#" title="Shift"><span class="material-symbols-outlined text-[20px]">schedule</span></a><a class="w-12 h-12 rounded-xl flex items-center justify-center text-mist hover:bg-ink-soft/60 hover:text-surface transition-all" data-path="hari-libur" href="#" title="Hari Libur"><span class="material-symbols-outlined text-[20px]">date_range</span></a><a class="w-12 h-12 rounded-xl flex items-center justify-center text-mist hover:bg-ink-soft/60 hover:text-surface transition-all" data-path="umum" href="#" title="Umum"><span class="material-symbols-outlined text-[20px]">tune</span></a></nav><div class="w-8 h-[1px] bg-ink-soft/40 my-1"></div><div class="flex flex-col items-center pt-1"><div class="w-10 h-10 rounded-full bg-saffron text-ink font-display font-extrabold flex items-center justify-center text-[13px] shadow-[0_2px_0_rgba(14,26,68,0.2)] flex-shrink-0 cursor-pointer overflow-hidden ring-2 ring-ink-soft/60" title="Budi Santoso (Admin)"><img src="https://lh3.googleusercontent.com/aida/ALJJyrDIFUpmZot81qQ0Jo4BpkVr6be1isPwgbj9ZhfF_RjCEAXR2Mg7O_55PG0sbvSLu9YyjoJ9iTHa5WknOPl9LfT2PQDQty4nMhE7TLdJLoBZP7lCPse_6bZgXJboDR0wZsKs-Hw0qsAldBF2CazV7wiK5jpDnFFeiXvaznTViKQB_PQMUlhKaa3rX_Yko8GWtCQPgoB4JXJiSwvGQCRsHWmjfVNcmwEHwzX51iWc1lAN" alt="Budi Santoso" class="w-full h-full object-cover rounded-full"></div></div></div></aside>
+<!-- KONTEN UTAMA DENGAN HEADER TOP -->
+<div class="flex-1 flex flex-col min-h-screen bg-paper pl-[84px] overflow-x-hidden">
+<!-- Header Admin Workspace -->
+<!-- Chat Container Canvas -->
+<main class="flex-1 p-6 lg:p-8 flex flex-col overflow-hidden">
+<!-- Unified Card Container (2 Panel Chat Bersih Tactile) -->
+<div class="w-full flex-1 bg-surface rounded-2xl border border-border shadow-card flex flex-col md:flex-row overflow-hidden min-h-[calc(100vh-140px)]">
+<!-- PANEL KIRI (~350px) DAFTAR PERCAKAPAN -->
+<section class="w-full md:w-[350px] lg:w-[360px] flex-shrink-0 flex flex-col bg-surface border-r border-border">
+<!-- Header Percakapan -->
+<div class="p-5 border-b border-border/80 flex flex-col gap-3.5 bg-surface"><div class="flex items-center justify-between"><h1 class="font-display text-[20px] text-ink font-extrabold tracking-tight">Percakapan</h1></div><div class="relative w-full"><span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted text-[19px]">search</span><input class="w-full h-[44px] pl-10 pr-4 bg-surface rounded-2xl border-2 border-border text-ink placeholder:text-ink-muted font-body text-[14px] font-medium focus:outline-none focus:border-ink focus:ring-0 transition-colors shadow-sm" placeholder="Cari nama" type="text"></div></div>
+<!-- Daftar Percakapan (7 Item) -->
+<div class="flex-1 overflow-y-auto divide-y divide-border/60">
+<!-- Item 1: Andi Pratama (TERPILIH / AKTIF) -->
+<div class="relative px-5 py-3.5 cursor-pointer transition-all flex items-center gap-3.5 hover:bg-surface-subtle">
+<!-- Avatar AP -->
+<div class="relative flex-shrink-0">
+<div class="w-11 h-11 rounded-full bg-secondary text-surface font-display text-[15px] flex items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.18)]">
+                  AP
+                </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-display text-[15px] text-ink font-extrabold truncate">Andi Pratama</span>
+<span class="font-body text-[12px] text-ink font-bold tabular-nums">07:52</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<p class="font-body text-[13px] text-ink font-bold truncate leading-tight flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-tomato flex-shrink-0">picture_as_pdf</span>
+<span>Ini versi PDF-nya, Bu</span>
+</p>
+<span class="flex-shrink-0 bg-tomato text-surface font-display text-[11px] font-extrabold px-2 h-5 rounded-full flex items-center justify-center shadow-[0_2px_0_rgba(163,32,22,0.35)]">
+                    2
+                  </span>
+</div>
+</div>
+</div>
+<!-- Item 2: Siti Rahma -->
+<div class="px-5 py-3.5 cursor-pointer transition-all hover:bg-surface-subtle flex items-center gap-3.5">
+<div class="relative flex-shrink-0">
+<div class="w-11 h-11 rounded-full bg-saffron text-ink font-display text-[15px] flex items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.12)]">
+                  SR
+                </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-display text-[15px] text-ink font-extrabold truncate">Siti Rahma</span>
+<span class="font-body text-[12px] text-ink-muted tabular-nums">07:30</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<p class="font-body text-[13px] text-ink-muted truncate leading-tight">Terima kasih, Pak</p>
+<span class="flex-shrink-0 bg-tomato text-surface font-display text-[11px] font-extrabold px-2 h-5 rounded-full flex items-center justify-center shadow-[0_2px_0_rgba(163,32,22,0.35)]">
+                    1
+                  </span>
+</div>
+</div>
+</div>
+<!-- Item 3: Rani Maharani -->
+<div class="px-5 py-3.5 cursor-pointer transition-all hover:bg-surface-subtle flex items-center gap-3.5">
+<div class="relative flex-shrink-0">
+<div class="w-11 h-11 rounded-full bg-pink text-ink font-display text-[15px] flex items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.12)]">
+                  RM
+                </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-display text-[15px] text-ink font-extrabold truncate">Rani Maharani</span>
+<span class="font-body text-[12px] text-ink-muted">Kemarin</span>
+</div>
+<p class="font-body text-[13px] text-ink-muted truncate leading-tight">Baik, saya segera ke lokasi</p>
+</div>
+</div>
+<!-- Item 4: Dewi Lestari -->
+<div class="px-5 py-3.5 cursor-pointer transition-all hover:bg-surface-subtle flex items-center gap-3.5">
+<div class="relative flex-shrink-0">
+<div class="w-11 h-11 rounded-full bg-lilac text-ink font-display text-[15px] flex items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.12)]">
+                  DL
+                </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-display text-[15px] text-ink font-extrabold truncate">Dewi Lestari</span>
+<span class="font-body text-[12px] text-ink-muted">Kemarin</span>
+</div>
+<p class="font-body text-[13px] text-ink-muted truncate leading-tight flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-ink-muted">photo_camera</span>
+                  Foto sudah saya kirim
+                </p>
+</div>
+</div>
+<!-- Item 5: Hendra Gunawan -->
+<div class="px-5 py-3.5 cursor-pointer transition-all hover:bg-surface-subtle flex items-center gap-3.5">
+<div class="relative flex-shrink-0">
+<div class="w-11 h-11 rounded-full bg-secondary-fixed text-secondary font-display text-[15px] flex items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.08)]">
+                  HG
+                </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-display text-[15px] text-ink font-extrabold truncate">Hendra Gunawan</span>
+<span class="font-body text-[12px] text-ink-muted">23 Nov</span>
+</div>
+<p class="font-body text-[13px] text-ink-muted truncate leading-tight">Baik</p>
+</div>
+</div>
+<!-- Item 6: Rizky Fauzi -->
+<div class="px-5 py-3.5 cursor-pointer transition-all hover:bg-surface-subtle flex items-center gap-3.5">
+<div class="relative flex-shrink-0">
+<div class="w-11 h-11 rounded-full bg-status-hadir-bg text-status-hadir-text font-display text-[15px] flex items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.08)]">
+                  RF
+                </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-display text-[15px] text-ink font-extrabold truncate">Rizky Fauzi</span>
+<span class="font-body text-[12px] text-ink-muted">21 Nov</span>
+</div>
+<p class="font-body text-[13px] text-ink-muted truncate leading-tight">Siap</p>
+</div>
+</div>
+<!-- Item 7: Putri Ananda -->
+<div class="px-5 py-3.5 cursor-pointer transition-all hover:bg-surface-subtle flex items-center gap-3.5">
+<div class="relative flex-shrink-0">
+<div class="w-11 h-11 rounded-full bg-butter text-ink font-display text-[15px] flex items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.12)]">
+                  PA
+                </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-display text-[15px] text-ink font-extrabold truncate">Putri Ananda</span>
+<span class="font-body text-[12px] text-ink-muted">20 Nov</span>
+</div>
+<p class="font-body text-[13px] text-ink-muted truncate leading-tight">Terima kasih</p>
+</div>
+</div>
+</div>
+</section>
+<!-- PANEL KANAN (PERCAKAPAN AKTIF - ANDI PRATAMA) -->
+<main class="flex-1 flex flex-col min-w-0 bg-surface"><div class="flex-1 flex flex-col items-center justify-center p-8 text-center bg-paper/40"><div class="w-24 h-24 rounded-full bg-surface-tint border border-border flex items-center justify-center mb-5 shadow-sm"><span class="material-symbols-outlined text-[42px] text-ink">chat_bubble_outline</span></div><h2 class="font-display text-[22px] font-extrabold text-ink tracking-tight mb-2">Pilih percakapan</h2><p class="font-body text-[15px] text-ink-muted font-medium max-w-sm leading-relaxed">Pilih karyawan di sebelah kiri untuk melihat dan membalas pesannya.</p></div></main>
+</div>
+</main>
+</div>
+<script>
+    (function initChatInteractions() {
+      const input = document.getElementById('messageInput');
+      const sendBtn = document.getElementById('sendButton');
+      const stream = document.getElementById('chatStream');
+
+      function sendMessage() {
+        const text = input.value.trim();
+        if (!text) return;
+
+        const messageWrap = document.createElement('div');
+        messageWrap.className = 'flex flex-col items-end self-end max-w-[85%] lg:max-w-[70%] group';
+        messageWrap.innerHTML = `
+          <div class="flex flex-col items-end">
+            <span class="font-body text-[12px] text-ink-soft font-extrabold mb-1 mr-2 flex items-center gap-1">
+              <span class="material-symbols-outlined text-[15px] text-saffron">shield_person</span>
+              Maya Anggraini (HR Admin)
+            </span>
+            <div class="bg-ink text-surface rounded-2xl rounded-br-[6px] p-4 shadow-bubble-ink flex flex-col gap-2">
+              <p class="font-body text-[15px] text-surface font-medium leading-relaxed">${text}</p>
+              <div class="flex items-center justify-end gap-1.5 text-mist pt-1">
+                <span class="font-body text-[12px] tabular-nums text-mist font-bold">Baru saja</span>
+                <span class="font-body text-[12px] text-mist font-semibold">• Terkirim</span>
+                <span class="material-symbols-outlined text-[16px] text-mist">check</span>
+              </div>
+            </div>
+          </div>
+        `;
+
+        stream.appendChild(messageWrap);
+        input.value = '';
+        stream.scrollTop = stream.scrollHeight;
+      }
+
+      if (sendBtn && input) {
+        sendBtn.addEventListener('click', sendMessage);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            sendMessage();
+          }
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

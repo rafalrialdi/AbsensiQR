@@ -1,0 +1,65 @@
+const BASE_URL = '/api';
+
+export class ApiError extends Error {
+  constructor(message, status, data = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
+}
+
+export async function api(path, { method = 'GET', body, headers: customHeaders = {} } = {}) {
+  const isGet = method.toUpperCase() === 'GET';
+  const token = localStorage.getItem('token');
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+
+  const headers = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(!isFormData && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...customHeaders,
+  };
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? (isFormData ? body : JSON.stringify(body)) : undefined,
+    ...(isGet ? { cache: 'no-cache' } : {}),
+  });
+
+  if (res.status === 204) return null;
+
+  const contentType = res.headers.get('content-type') || '';
+  const data = contentType.includes('application/json') ? await res.json() : null;
+
+  if (!res.ok) {
+    const message = data?.message || `Request gagal (${res.status})`;
+    throw new ApiError(message, res.status, data);
+  }
+
+  return data;
+}
+
+export async function downloadFile(path, filename) {
+  const token = localStorage.getItem('token');
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    cache: 'no-cache',
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(data?.message || `Gagal mengunduh (${res.status})`, res.status, data);
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
