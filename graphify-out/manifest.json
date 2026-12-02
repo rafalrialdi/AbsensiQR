@@ -1,16 +1,4 @@
 {
-  "AGENTS.md": {
-    "mtime": 1796140941.2611227,
-    "seen": 1796141212.027782,
-    "ast_hash": "016017ee63f9cc6c14de0487665683c7",
-    "semantic_hash": ""
-  },
-  "design.md": {
-    "mtime": 1795341601.8834436,
-    "seen": 1795366180.7697783,
-    "ast_hash": "2f9229a4554e277ad498633968f9e541",
-    "semantic_hash": "2f9229a4554e277ad498633968f9e541"
-  },
   "absensi_qr_schema.sql": {
     "mtime": 1795779611.016426,
     "seen": 1796037718.3573294,
@@ -36,9 +24,9 @@
     "semantic_hash": ""
   },
   "frontend/src/App.jsx": {
-    "mtime": 1796128831.2798955,
-    "seen": 1796128839.053363,
-    "ast_hash": "8944621ef39cf595a856975d2b614f1c",
+    "mtime": 1796217409.4283836,
+    "seen": 1796217417.3528843,
+    "ast_hash": "f9e805f6fb6473e22e7b56646126b3ac",
     "semantic_hash": ""
   },
   "frontend/src/main.jsx": {
@@ -51,66 +39,6 @@
     "mtime": 1796123844.8567445,
     "seen": 1796123856.2728853,
     "ast_hash": "b2c6d10e8bebb05121ea1579258c418e",
-    "semantic_hash": ""
-  },
-  "PRD-Web-Absensi-QR-FINAL.md": {
-    "mtime": 1796005021.9841642,
-    "seen": 1796037718.3573942,
-    "ast_hash": "ff2142eff453b719d97a28ce07817859",
-    "semantic_hash": ""
-  },
-  "backend.md/middleware.md": {
-    "mtime": 1796029859.13368,
-    "seen": 1796037718.3573976,
-    "ast_hash": "2b4ea0835f4c39a78d38794cdd886d32",
-    "semantic_hash": ""
-  },
-  "backend.md/ratelimi.md": {
-    "mtime": 1795845303.1974604,
-    "seen": 1796037718.3574054,
-    "ast_hash": "3442bbc8fbc2fef99cef3b2f01319805",
-    "semantic_hash": ""
-  },
-  "frontend.md/errorboundary.md": {
-    "mtime": 1794140592.7420852,
-    "seen": 1796037718.3574245,
-    "ast_hash": "f38ef49ffcdf74bceac1d935ac142066",
-    "semantic_hash": ""
-  },
-  "frontend.md/herosection.md": {
-    "mtime": 1794041203.6802835,
-    "seen": 1796037718.3574276,
-    "ast_hash": "e1b63925d3196c1466117e5146dc338c",
-    "semantic_hash": ""
-  },
-  "frontend.md/loading get atau suspensi.md": {
-    "mtime": 1793749586.1701064,
-    "seen": 1796037718.357431,
-    "ast_hash": "ed1a0ac7a4d78cca140ed591b21f5afc",
-    "semantic_hash": ""
-  },
-  "frontend.md/loadingseluruhmethodkecualiget.md": {
-    "mtime": 1795937471.401684,
-    "seen": 1796037718.357434,
-    "ast_hash": "19e94d11e0164a5d88fb4d6ea6392edf",
-    "semantic_hash": ""
-  },
-  "frontend.md/responseloginregisterlupapassword.md": {
-    "mtime": 1793967823.2686641,
-    "seen": 1796037718.3574414,
-    "ast_hash": "9d72c152efeba2a6ed685e7c1fd15b3d",
-    "semantic_hash": ""
-  },
-  "frontend.md/section.md": {
-    "mtime": 1796029264.6871011,
-    "seen": 1796037718.3574457,
-    "ast_hash": "807b40da999916d5f87e15c0040568cc",
-    "semantic_hash": ""
-  },
-  "frontend.md/tanstack-query.md": {
-    "mtime": 1795845019.813484,
-    "seen": 1796037718.357448,
-    "ast_hash": "9d4e3d32f13a33077dc0244071d262a3",
     "semantic_hash": ""
   },
   "frontend/README.md": {
@@ -399,12 +327,6 @@
     "mtime": 1796003764.0,
     "seen": 1796037718.3576427,
     "ast_hash": "40c64fb1588628196cc44432d9b1b61f",
-    "semantic_hash": ""
-  },
-  "stitch_absensi_qr_web_app/warm_tactile_utility/DESIGN.md": {
-    "mtime": 1796003764.0,
-    "seen": 1796037718.3576467,
-    "ast_hash": "6bb83fb9eb5697063fc2a60de9752ad0",
     "semantic_hash": ""
   },
   "stitch_absensi_qr_web_app/absensi_belum_absen_ambil_foto_terpusat/screen.png": {
@@ -816,9 +738,9 @@
     "semantic_hash": ""
   },
   "backend/controller/admin/userController.js": {
-    "mtime": 1796038844.5780444,
-    "seen": 1796038850.3622494,
-    "ast_hash": "44d590b81a74272c8d38ce139bfe8dfd",
+    "mtime": 1796214355.7735798,
+    "seen": 1796214371.2955341,
+    "ast_hash": "e87996288360fb2404b34bb1cae3a49a",
     "semantic_hash": ""
   },
   "backend/controller/admin/exceptionController.js": {
@@ -840,9 +762,9 @@
     "semantic_hash": ""
   },
   "backend/routes/admin/userRoutes.js": {
-    "mtime": 1796038937.882415,
-    "seen": 1796038943.7634833,
-    "ast_hash": "1cb295c6336c35f003d4c4fc0cd1f62e",
+    "mtime": 1796214355.6683486,
+    "seen": 1796214371.2956817,
+    "ast_hash": "e1f39d63dd35c4e9eec4b697006aaff9",
     "semantic_hash": ""
   },
   "backend/sockets/index.js": {
@@ -960,9 +882,9 @@
     "semantic_hash": ""
   },
   "backend/controller/admin/rekapController.js": {
-    "mtime": 1796040030.0281382,
-    "seen": 1796040036.338985,
-    "ast_hash": "dae73477fa93464e89f2cbf8ca51a919",
+    "mtime": 1796212912.4993274,
+    "seen": 1796212921.212521,
+    "ast_hash": "43d66767b8fccf9ab9ac8cad92f6f3b4",
     "semantic_hash": ""
   },
   "backend/routes/admin/rekapRoutes.js": {
@@ -1038,9 +960,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/AdminLayout.jsx": {
-    "mtime": 1796138408.2696621,
-    "seen": 1796138428.1999612,
-    "ast_hash": "ece886b624ca5337c6f70545cfa85add",
+    "mtime": 1796216809.9733589,
+    "seen": 1796216810.9436574,
+    "ast_hash": "66b31f06475efa212d5a87de2fb3a0b2",
     "semantic_hash": ""
   },
   "frontend/src/lib/socket.js": {
@@ -1050,45 +972,45 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/DashboardPage.jsx": {
-    "mtime": 1796141200.2138205,
-    "seen": 1796141212.0277371,
-    "ast_hash": "28cd19b1069c3a91fa0a0dead8a32cbd",
+    "mtime": 1796219986.409726,
+    "seen": 1796219995.0745354,
+    "ast_hash": "61fab811c8d38bf87bac2e1a4898521f",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/RekapPage.jsx": {
-    "mtime": 1796141404.373953,
-    "seen": 1796141407.9151247,
-    "ast_hash": "025960687615aab2e53cbd936a7d04ce",
+    "mtime": 1796219986.4087253,
+    "seen": 1796219995.074548,
+    "ast_hash": "958c3da47336509c951b3ca1825d8221",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/UsersPage.jsx": {
-    "mtime": 1796141404.1571505,
-    "seen": 1796141407.9151402,
-    "ast_hash": "9c2258d4f49545c65a9d3e6c865a6f14",
+    "mtime": 1796217474.219556,
+    "seen": 1796217482.2899659,
+    "ast_hash": "21ac8322d7c977d01b64d64510df2b1a",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/UserDetailPage.jsx": {
-    "mtime": 1796141661.319953,
-    "seen": 1796141678.3551035,
-    "ast_hash": "259a320b9d4b53a03104e6a8d7ecfcb9",
+    "mtime": 1796220768.0830002,
+    "seen": 1796220776.6494467,
+    "ast_hash": "4d5be11b204ab682a1f51ef32fd8ff20",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/LocationsPage.jsx": {
-    "mtime": 1796124647.2169628,
-    "seen": 1796124654.9201422,
-    "ast_hash": "3eae7c704a7b2a3b20e6eb073b8c6827",
+    "mtime": 1796220225.5192194,
+    "seen": 1796220234.1270263,
+    "ast_hash": "88ba1771a908c3551ad2c2ea8d9ef4d7",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/ShiftsPage.jsx": {
-    "mtime": 1796141523.358629,
-    "seen": 1796141541.7370412,
-    "ast_hash": "0753c7a08adcc7c73a5ac5e76af9df75",
+    "mtime": 1796220216.8203044,
+    "seen": 1796220225.1583052,
+    "ast_hash": "342f40ba40e8479d527f54910ded1794",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/HolidaysPage.jsx": {
-    "mtime": 1796141523.4115982,
-    "seen": 1796141541.7370212,
-    "ast_hash": "d32b72cdbf7d8eae4dacb5461f894569",
+    "mtime": 1796220216.82982,
+    "seen": 1796220225.158289,
+    "ast_hash": "d075cab1dd8972e25763357000e6e513",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/SettingsGeneralPage.jsx": {
@@ -1125,6 +1047,24 @@
     "mtime": 1796141190.4293303,
     "seen": 1796141212.0276852,
     "ast_hash": "722165374e7dc6d0b1dadcb939ed6a13",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796143905.3976831,
+    "seen": 1796210250.8766713,
+    "ast_hash": "fde49547855fb4be1b396e6eeb6ccaed",
+    "semantic_hash": ""
+  },
+  "frontend/src/pages/admin/UserEditPage.jsx": {
+    "mtime": 1796215414.7923765,
+    "seen": 1796215428.6203873,
+    "ast_hash": "e0dd84fd9d45578154b339e411799396",
+    "semantic_hash": ""
+  },
+  "frontend/src/pages/admin/UserCreatePage.jsx": {
+    "mtime": 1796217317.3668368,
+    "seen": 1796217326.248788,
+    "ast_hash": "5f3b4d0ee227df7763d37779cd8de43e",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

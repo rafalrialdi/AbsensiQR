@@ -65,6 +65,32 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Sembunyikan scrollbar untuk area modal / panel yang tetap bisa di-scroll */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Semua modal & isinya: scrollbar disembunyikan, tetap bisa di-scroll */
+[role='dialog'],
+[role='dialog'] * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+[role='dialog']::-webkit-scrollbar,
+[role='dialog'] *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .bg-polka {
   background-image: radial-gradient(#0E1A44 1.8px, transparent 1.8px);
   background-size: 14px 14px;

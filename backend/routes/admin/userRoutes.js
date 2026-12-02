@@ -9,10 +9,12 @@ const {
   updateUser,
   resetPassword,
   toggleAktif,
+  uploadUserFoto,
 } = require('../../controller/admin/userController');
 const authenticate = require('../../middleware/authenticate');
 const adminOnly = require('../../middleware/adminOnly');
 const validate = require('../../middleware/validate');
+const { uploadFotoProfil } = require('../../middleware/upload');
 
 // All routes require authentication + admin role
 router.use(authenticate, adminOnly);
@@ -193,6 +195,19 @@ router.post(
   ],
   validate,
   toggleAktif
+);
+
+// PUT /api/admin/users/:id/foto
+router.put(
+  '/:id/foto',
+  [
+    param('id')
+      .isInt({ min: 1 })
+      .withMessage('ID user tidak valid'),
+  ],
+  validate,
+  uploadFotoProfil.single('foto'),
+  uploadUserFoto
 );
 
 module.exports = router;

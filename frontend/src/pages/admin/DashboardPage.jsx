@@ -739,7 +739,7 @@ export default function DashboardPage() {
           <div
             data-lenis-prevent
             onWheel={(e) => e.stopPropagation()}
-            className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto overscroll-contain"
+            className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto overscroll-contain no-scrollbar"
           >
             <div
               role="dialog"

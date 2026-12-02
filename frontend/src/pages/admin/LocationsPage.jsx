@@ -277,7 +277,11 @@ export default function LocationsPage() {
 
       {/* Confirm Regenerate QR */}
       {confirmRegen && (
-        <div className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto no-scrollbar no-print"
+        >
           <div className="bg-surface rounded-3xl max-w-sm w-full p-6 shadow-(--shadow-card-physical)">
             <div className="flex items-center gap-2 text-status-alpha-text font-extrabold text-lg mb-2">
               <AlertTriangle className="w-5 h-5" />
@@ -310,7 +314,11 @@ export default function LocationsPage() {
 
       {/* Print Preview A5 */}
       {printPreview && (
-        <div className="fixed inset-0 z-50 bg-ink/60 flex items-center justify-center p-4 overflow-y-auto">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-ink/60 flex items-center justify-center p-4 overflow-y-auto no-scrollbar"
+        >
           <div className="bg-white rounded-3xl max-w-lg w-full p-8 text-center relative shadow-2xl">
             <div className="flex justify-between items-center mb-6 no-print">
               <span className="text-xs font-extrabold uppercase text-ink-muted">

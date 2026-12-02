@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   Download,
@@ -9,6 +9,11 @@ import {
   Loader2,
   Edit3,
   FileSpreadsheet,
+  MapPin,
+  Paperclip,
+  ExternalLink,
+  Camera,
+  FileText,
 } from 'lucide-react';
 import { api, downloadFile } from '../../lib/api';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -19,6 +24,58 @@ import { useRowAnimation } from '../../hooks/useRowAnimation';
 function getCurrentMonth() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getInitials(nama) {
+  return String(nama || 'KR')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
+}
+
+const AVATAR_TONES = [
+  'bg-butter text-ink',
+  'bg-sky-tint text-status-izin-text',
+  'bg-status-sakit-bg text-status-sakit-text',
+  'bg-pink/20 text-ink',
+  'bg-status-hadir-bg text-status-hadir-text',
+];
+
+function getAvatarTone(id) {
+  const num = Number(id) || 0;
+  return AVATAR_TONES[num % AVATAR_TONES.length];
+}
+
+function formatTanggalIndo(val) {
+  if (!val) return '-';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(d);
+}
+
+function formatWaktu(val) {
+  if (!val) return '-';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatJarak(val) {
+  if (val == null || val === '') return '-';
+  const num = Number(val);
+  if (Number.isNaN(num)) return '-';
+  return Number.isInteger(num) ? `${num} m` : `${num.toFixed(1)} m`;
 }
 
 export default function RekapPage() {
@@ -43,6 +100,17 @@ export default function RekapPage() {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(''), 3500);
   }, []);
+
+  useEffect(() => {
+    if (!selectedRow) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !editModal.open) {
+        setSelectedRow(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedRow, editModal.open]);
 
   const queryStr = useMemo(() => {
     const p = new URLSearchParams();
@@ -347,190 +415,150 @@ export default function RekapPage() {
         loadingDetail ? (
           <TableSkeleton />
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-            <div
-              className={`${
-                selectedRow ? 'xl:col-span-8' : 'xl:col-span-12'
-              } bg-surface rounded-3xl p-6 shadow-(--shadow-card) flex flex-col gap-4 overflow-hidden`}
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="font-display font-extrabold text-xl text-ink">
-                  Data Presensi ({totalDetail})
-                </h2>
-              </div>
-
-              <div className="overflow-x-auto -mx-6 px-6">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-surface-subtle text-ink-muted text-xs font-extrabold uppercase tracking-wider">
-                      <th className="py-3 px-3 rounded-l-xl">Tanggal</th>
-                      <th className="py-3 px-3">Karyawan</th>
-                      <th className="py-3 px-3">Shift</th>
-                      <th className="py-3 px-3">Waktu</th>
-                      <th className="py-3 px-3">Sumber</th>
-                      <th className="py-3 px-3 rounded-r-xl">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody ref={detailBodyRef}>
-                    {detailData.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="py-12 text-center text-sm text-ink-muted">
-                          Tidak ada data presensi untuk filter ini.
-                        </td>
-                      </tr>
-                    ) : (
-                      detailData.map((row) => {
-                        const isSelected = selectedRow?.id === row.id;
-                        const tgl = String(row.tanggal).slice(0, 10);
-                        const waktu = row.waktu_scan
-                          ? new Date(row.waktu_scan).toLocaleTimeString('id-ID', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })
-                          : '-';
-                        return (
-                          <tr
-                            key={row.id}
-                            data-anim-id={row.id}
-                            onClick={() => setSelectedRow(row)}
-                            className={`cursor-pointer border-b border-border/50 last:border-0 transition-colors ${
-                              isSelected ? 'bg-sky-tint/70' : 'hover:bg-surface-subtle/70'
-                            }`}
-                          >
-                            <td className="py-3.5 px-3 font-mono text-sm font-semibold tabular-nums">
-                              {tgl}
-                            </td>
-                            <td className="py-3.5 px-3">
-                              <div className="text-sm font-bold text-ink">{row.nama}</div>
-                              <div className="text-xs text-ink-muted">{row.nip_email}</div>
-                            </td>
-                            <td className="py-3.5 px-3 text-sm font-semibold text-ink-soft">
-                              {row.shift_nama}
-                            </td>
-                            <td className="py-3.5 px-3 font-mono text-sm font-semibold tabular-nums">
-                              {waktu}
-                            </td>
-                            <td className="py-3.5 px-3 text-xs font-bold uppercase text-ink-muted">
-                              {row.sumber}
-                            </td>
-                            <td className="py-3.5 px-3">
-                              <StatusBadge status={row.status} />
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between bg-surface-subtle/60 px-4 py-2.5 rounded-2xl">
-                  <span className="text-xs font-semibold text-ink-muted tabular-nums">
-                    Halaman {page} dari {totalPages}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface disabled:opacity-30 cursor-pointer"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={page >= totalPages}
-                      onClick={() => setPage((p) => p + 1)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface disabled:opacity-30 cursor-pointer"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
+          <div className="bg-surface rounded-3xl p-6 shadow-(--shadow-card) border border-border/80 flex flex-col gap-4 overflow-hidden">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display font-extrabold text-xl text-ink">
+                Data Presensi (<AnimatedCounter value={totalDetail} />)
+              </h2>
             </div>
 
-            {/* Selected Row Detail Panel */}
-            {selectedRow && (
-              <div className="xl:col-span-4 bg-surface rounded-3xl p-6 shadow-(--shadow-card) flex flex-col gap-4 border-2 border-sky/30">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display font-extrabold text-lg text-ink">
-                    Detail Presensi
-                  </h3>
+            <div className="overflow-x-auto -mx-6 px-6">
+              <table className="w-full text-left border-collapse min-w-[860px]">
+                <thead>
+                  <tr className="bg-surface-subtle text-ink-muted text-xs font-extrabold uppercase tracking-wider">
+                    <th className="py-3 px-4 rounded-l-xl">Tanggal</th>
+                    <th className="py-3 px-4">Karyawan</th>
+                    <th className="py-3 px-4">Shift</th>
+                    <th className="py-3 px-4">Waktu</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Jarak</th>
+                    <th className="py-3 px-4">Sumber</th>
+                    <th className="py-3 px-4 text-center rounded-r-xl">
+                      <span className="sr-only">Aksi</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody ref={detailBodyRef} className="divide-y divide-surface-subtle">
+                  {detailData.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 text-center text-sm text-ink-muted">
+                        Tidak ada data presensi untuk filter ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    detailData.map((row) => {
+                      const isSelected = selectedRow?.id === row.id;
+                      const tgl = formatTanggalIndo(row.tanggal);
+                      const waktu = formatWaktu(row.waktu_scan);
+                      const isScan = row.sumber === 'scan';
+                      return (
+                        <tr
+                          key={row.id}
+                          data-anim-id={row.id}
+                          onClick={() => setSelectedRow(row)}
+                          className={`cursor-pointer transition-colors group ${
+                            isSelected
+                              ? 'bg-sky-tint/45 border-l-4 border-l-sky'
+                              : 'hover:bg-surface-subtle/70'
+                          }`}
+                        >
+                          <td className="py-3.5 px-4 text-sm font-medium text-ink tabular-nums whitespace-nowrap">
+                            {tgl}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              {row.foto_profil ? (
+                                <img
+                                  src={row.foto_profil}
+                                  alt={row.nama}
+                                  className="w-8 h-8 rounded-full object-cover shrink-0 shadow-[0_2px_0_rgba(14,26,68,0.1)]"
+                                />
+                              ) : (
+                                <div
+                                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 shadow-[0_2px_0_rgba(14,26,68,0.1)] ${getAvatarTone(row.id)}`}
+                                >
+                                  {getInitials(row.nama)}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-ink truncate whitespace-nowrap">
+                                  {row.nama}
+                                </div>
+                                <div className="text-xs text-ink-muted truncate">{row.nip_email}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-sm font-semibold text-ink-muted whitespace-nowrap">
+                            {row.shift_nama}
+                          </td>
+                          <td
+                            className={`py-3.5 px-4 font-mono text-sm font-semibold tabular-nums whitespace-nowrap ${
+                              row.status === 'Terlambat' && waktu !== '-'
+                                ? 'text-status-terlambat-text'
+                                : waktu === '-'
+                                  ? 'text-ink-muted'
+                                  : 'text-ink'
+                            }`}
+                          >
+                            {waktu}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <StatusBadge status={row.status} />
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-sm font-semibold text-ink-soft tabular-nums whitespace-nowrap">
+                            {formatJarak(row.jarak_meter)}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                                isScan
+                                  ? 'bg-sky-tint text-status-izin-text'
+                                  : 'bg-butter/35 text-status-terlambat-text'
+                              }`}
+                            >
+                              {isScan ? 'Scan' : 'Manual'}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-center">
+                            <button
+                              type="button"
+                              aria-label={`Lihat detail ${row.nama}`}
+                              className="w-8 h-8 rounded-full inline-flex items-center justify-center text-ink-muted group-hover:text-ink group-hover:bg-surface-container transition-all cursor-pointer"
+                            >
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between bg-surface-subtle/60 px-4 py-2.5 rounded-2xl">
+                <span className="text-xs font-semibold text-ink-muted tabular-nums">
+                  Halaman {page} dari {totalPages}
+                </span>
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setSelectedRow(null)}
-                    className="p-1.5 rounded-full hover:bg-surface-subtle text-ink-muted cursor-pointer"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface disabled:opacity-30 cursor-pointer"
                   >
-                    <X className="w-4 h-4" />
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                    className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface disabled:opacity-30 cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
-
-                <div>
-                  <div className="text-base font-extrabold text-ink">{selectedRow.nama}</div>
-                  <div className="text-xs text-ink-muted">{selectedRow.nip_email}</div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 text-sm bg-surface-subtle p-4 rounded-2xl">
-                  <div>
-                    <div className="text-xs text-ink-muted">Tanggal</div>
-                    <div className="font-mono font-bold tabular-nums">
-                      {String(selectedRow.tanggal).slice(0, 10)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-ink-muted">Shift</div>
-                    <div className="font-bold">{selectedRow.shift_nama}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-ink-muted">Lokasi</div>
-                    <div className="font-bold">{selectedRow.lokasi_nama || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-ink-muted">Jarak GPS</div>
-                    <div className="font-mono font-bold tabular-nums">
-                      {selectedRow.jarak_meter != null
-                        ? `${Number(selectedRow.jarak_meter).toFixed(1)} m`
-                        : '-'}
-                    </div>
-                  </div>
-                </div>
-
-                {selectedRow.catatan && (
-                  <div className="p-3 rounded-2xl bg-surface-container text-xs text-ink-soft">
-                    <strong className="block text-ink mb-0.5">Catatan:</strong>
-                    {selectedRow.catatan}
-                  </div>
-                )}
-
-                {selectedRow.foto_lokasi && (
-                  <div>
-                    <div className="text-xs font-extrabold uppercase text-ink-muted mb-1.5">
-                      Foto Lokasi
-                    </div>
-                    <img
-                      src={selectedRow.foto_lokasi}
-                      alt="Foto presensi"
-                      className="w-full h-44 object-cover rounded-2xl border border-border"
-                    />
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditModal({
-                      open: true,
-                      status: selectedRow.status,
-                      catatan: selectedRow.catatan || '',
-                    })
-                  }
-                  className="w-full py-2.5 px-4 rounded-full bg-ink text-white text-sm font-extrabold shadow-(--shadow-btn) hover:bg-ink-soft inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Edit3 className="w-4 h-4" />
-                  <span>Ubah Status</span>
-                </button>
               </div>
             )}
           </div>
@@ -606,9 +634,298 @@ export default function RekapPage() {
         </div>
       )}
 
+      {/* Slide-over Detail Panel (Stitch) */}
+      {selectedRow && (
+        <>
+          <div
+            className="fixed inset-0 bg-ink/45 backdrop-blur-[2px] z-50 transition-opacity"
+            onClick={() => setSelectedRow(null)}
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Detail Presensi ${selectedRow.nama}`}
+            data-lenis-prevent
+            className="fixed right-0 top-0 bottom-0 w-full max-w-[420px] h-screen bg-surface z-50 border-l border-border flex flex-col shadow-[-8px_0_32px_rgba(14,26,68,0.16)] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {/* Panel Header */}
+            <div className="p-6 border-b border-border">
+              <div className="flex items-start justify-between gap-4 mb-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  {selectedRow.foto_profil ? (
+                    <img
+                      src={selectedRow.foto_profil}
+                      alt={selectedRow.nama}
+                      className="w-12 h-12 rounded-full object-cover shrink-0 ring-2 ring-sky/30 shadow-[0_2px_0_rgba(14,26,68,0.1)]"
+                    />
+                  ) : (
+                    <div
+                      className={`w-12 h-12 rounded-full flex items-center justify-center font-display text-[18px] font-extrabold shrink-0 ring-2 ring-sky/30 shadow-[0_2px_0_rgba(14,26,68,0.1)] ${getAvatarTone(selectedRow.id)}`}
+                    >
+                      {getInitials(selectedRow.nama)}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <h2 className="font-display text-[20px] font-extrabold text-ink leading-tight truncate">
+                      {selectedRow.nama}
+                    </h2>
+                    <p className="text-[13px] font-medium text-ink-muted mt-0.5 truncate">
+                      {selectedRow.jabatan || selectedRow.nip_email}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRow(null)}
+                  aria-label="Tutup panel detail"
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle transition-all shrink-0 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <StatusBadge status={selectedRow.status} />
+                <span className="text-xs font-semibold text-ink-muted">
+                  {selectedRow.sumber === 'scan' ? 'Presensi Masuk' : 'Absen Manual'}
+                </span>
+              </div>
+            </div>
+
+            {/* Media Section: Scan => Foto Lokasi Kerja, Non-Scan => Lampiran */}
+            <div className="px-6 pt-5 pb-2">
+              {selectedRow.sumber === 'scan' ? (
+                <>
+                  <label className="text-[11px] font-extrabold uppercase text-ink-muted tracking-wider block mb-2.5">
+                    FOTO LOKASI KERJA
+                  </label>
+                  {selectedRow.foto_lokasi ? (
+                    <a
+                      href={selectedRow.foto_lokasi}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="relative block rounded-2xl overflow-hidden border border-border aspect-16/10 bg-surface-subtle group"
+                      title="Buka foto ukuran penuh"
+                    >
+                      <img
+                        src={selectedRow.foto_lokasi}
+                        alt={`Foto lokasi kerja ${selectedRow.nama}`}
+                        className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                      />
+                      <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-ink/80 text-white text-[11px] font-bold inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ExternalLink className="w-3 h-3" />
+                        Lihat Foto
+                      </span>
+                    </a>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-border aspect-16/10 bg-surface-subtle/60 flex flex-col items-center justify-center gap-1.5 text-ink-muted">
+                      <Camera className="w-6 h-6 opacity-60" />
+                      <span className="text-xs font-semibold">Foto lokasi belum tersedia</span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <label className="text-[11px] font-extrabold uppercase text-ink-muted tracking-wider block mb-2.5">
+                    LAMPIRAN
+                  </label>
+                  {selectedRow.lampiran ? (
+                    <div className="rounded-2xl border border-border bg-surface-subtle/75 p-4 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-11 h-11 rounded-xl bg-sky-tint text-status-izin-text flex items-center justify-center shrink-0">
+                          <FileText className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-ink truncate">
+                            {selectedRow.lampiran_nama || 'Lampiran Absensi'}
+                          </div>
+                          <div className="text-xs font-medium text-ink-muted mt-0.5">
+                            Dokumen pendukung {selectedRow.status.toLowerCase()}
+                          </div>
+                        </div>
+                      </div>
+                      <a
+                        href={selectedRow.lampiran}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-full bg-ink text-white text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 hover:bg-ink-soft transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Buka</span>
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-border bg-surface-subtle/50 p-4 flex items-center gap-3 text-ink-muted">
+                      <Paperclip className="w-4 h-4 shrink-0 opacity-70" />
+                      <span className="text-xs font-semibold">
+                        Tidak ada lampiran yang diunggah
+                      </span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Details Grid */}
+            <div className="px-6 py-4 flex-1 flex flex-col gap-3.5">
+              <div className="grid grid-cols-2 gap-3.5">
+                <div className="bg-surface-subtle/70 p-3 rounded-xl">
+                  <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                    TANGGAL
+                  </span>
+                  <span className="text-[13px] text-ink font-bold tabular-nums">
+                    {formatTanggalIndo(selectedRow.tanggal)}
+                  </span>
+                </div>
+                <div className="bg-surface-subtle/70 p-3 rounded-xl">
+                  <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                    SHIFT
+                  </span>
+                  <span className="text-[13px] text-ink font-bold">
+                    {selectedRow.shift_jam_masuk && selectedRow.shift_jam_pulang
+                      ? `${selectedRow.shift_nama} (${selectedRow.shift_jam_masuk} - ${selectedRow.shift_jam_pulang})`
+                      : selectedRow.shift_nama}
+                  </span>
+                </div>
+                <div className="bg-surface-subtle/70 p-3 rounded-xl">
+                  <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                    WAKTU SCAN
+                  </span>
+                  <span
+                    className={`font-mono text-[14px] font-bold tabular-nums ${
+                      selectedRow.status === 'Terlambat' && selectedRow.waktu_scan
+                        ? 'text-status-terlambat-text'
+                        : selectedRow.waktu_scan
+                          ? 'text-ink'
+                          : 'text-ink-muted'
+                    }`}
+                  >
+                    {formatWaktu(selectedRow.waktu_scan)}
+                  </span>
+                </div>
+                <div className="bg-surface-subtle/70 p-3 rounded-xl">
+                  <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                    LOKASI
+                  </span>
+                  <span className="text-[13px] text-ink font-bold">
+                    {selectedRow.lokasi_nama || '-'}
+                  </span>
+                </div>
+                <div className="bg-surface-subtle/70 p-3 rounded-xl">
+                  <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                    JARAK KE LOKASI
+                  </span>
+                  <span className="font-mono text-[13px] text-ink font-bold tabular-nums">
+                    {formatJarak(selectedRow.jarak_meter)}
+                  </span>
+                </div>
+                <div className="bg-surface-subtle/70 p-3 rounded-xl">
+                  <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                    AKURASI GPS
+                  </span>
+                  <span className="font-mono text-[13px] text-ink font-bold tabular-nums">
+                    {formatJarak(selectedRow.accuracy)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="bg-surface-subtle/70 p-3.5 rounded-xl flex flex-col gap-1.5">
+                <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold">
+                  KOORDINAT
+                </span>
+                {selectedRow.latitude != null && selectedRow.longitude != null ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[13px] text-ink font-semibold tabular-nums">
+                      {Number(selectedRow.latitude).toFixed(4)},{' '}
+                      {Number(selectedRow.longitude).toFixed(4)}
+                    </span>
+                    <a
+                      href={`https://www.google.com/maps?q=${selectedRow.latitude},${selectedRow.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sky hover:underline font-bold text-xs inline-flex items-center gap-1 transition-colors shrink-0"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>Buka di peta</span>
+                    </a>
+                  </div>
+                ) : (
+                  <span className="text-[13px] text-ink-muted">-</span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3.5">
+                <div className="bg-surface-subtle/70 p-3 rounded-xl">
+                  <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                    SUMBER
+                  </span>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                      selectedRow.sumber === 'scan'
+                        ? 'bg-sky-tint text-status-izin-text'
+                        : 'bg-butter/35 text-status-terlambat-text'
+                    }`}
+                  >
+                    {selectedRow.sumber === 'scan' ? 'Scan QR' : 'Manual'}
+                  </span>
+                </div>
+                <div className="bg-surface-subtle/70 p-3 rounded-xl min-w-0">
+                  <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                    LAMPIRAN
+                  </span>
+                  {selectedRow.lampiran ? (
+                    <a
+                      href={selectedRow.lampiran}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-bold text-sky hover:underline truncate block"
+                      title={selectedRow.lampiran_nama || 'Lihat lampiran'}
+                    >
+                      {selectedRow.lampiran_nama || 'Lihat lampiran'}
+                    </a>
+                  ) : (
+                    <span className="text-[13px] text-ink-muted">-</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-surface-subtle/70 p-3 rounded-xl">
+                <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                  CATATAN
+                </span>
+                <span className="text-[13px] text-ink-soft font-medium">
+                  {selectedRow.catatan || '-'}
+                </span>
+              </div>
+
+              <div className="pt-1 pb-2 mt-auto">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditModal({
+                      open: true,
+                      status: selectedRow.status,
+                      catatan: selectedRow.catatan || '',
+                    })
+                  }
+                  className="w-full py-2.5 px-4 rounded-full bg-ink text-white text-sm font-extrabold shadow-(--shadow-btn) hover:bg-ink-soft inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <Edit3 className="w-4 h-4" />
+                  <span>Ubah Status</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+        </>
+      )}
+
       {/* Modal Edit Status */}
       {editModal.open && selectedRow && (
-        <div className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-lenis-prevent
+          className="fixed inset-0 z-[60] bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto no-scrollbar"
+        >
           <div className="bg-surface rounded-3xl max-w-md w-full p-6 shadow-(--shadow-card-physical) border-2 border-ink/10">
             <h3 className="font-display font-extrabold text-xl text-ink mb-4">
               Ubah Status Presensi

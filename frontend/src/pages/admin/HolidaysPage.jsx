@@ -189,7 +189,11 @@ export default function HolidaysPage() {
 
       {/* Modal Add/Edit */}
       {modal.open && (
-        <div className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto no-scrollbar"
+        >
           <div className="bg-surface rounded-3xl max-w-md w-full p-6 shadow-(--shadow-card-physical)">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display font-extrabold text-xl text-ink">
@@ -262,7 +266,11 @@ export default function HolidaysPage() {
 
       {/* Delete Confirm */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto no-scrollbar"
+        >
           <div className="bg-surface rounded-3xl max-w-sm w-full p-6 shadow-(--shadow-card-physical)">
             <h3 className="font-display font-extrabold text-xl text-ink mb-2">
               Hapus Hari Libur?

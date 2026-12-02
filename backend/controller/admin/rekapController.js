@@ -14,7 +14,9 @@ async function getRekapDetail(req, res) {
     const offset = (page - 1) * limit;
 
     let query = `
-      SELECT a.*, u.nama, u.nip_email, s.nama as shift_nama, l.nama as lokasi_nama
+      SELECT a.*, u.nama, u.nip_email, u.jabatan, u.foto_profil,
+             s.nama as shift_nama, s.jam_masuk as shift_jam_masuk, s.jam_pulang as shift_jam_pulang,
+             l.nama as lokasi_nama
       FROM attendances a
       JOIN users u ON a.user_id = u.id
       JOIN shifts s ON a.shift_id = s.id
@@ -63,8 +65,13 @@ async function getRekapDetail(req, res) {
     const [countResult] = await pool.query(countQuery, countParams);
     const total = countResult[0].total;
 
-    // Signed URLs
-    const paths = records.filter((r) => r.foto_lokasi).map((r) => r.foto_lokasi);
+    // Signed URLs for foto_lokasi, lampiran, and foto_profil
+    const paths = [];
+    for (const r of records) {
+      if (r.foto_lokasi) paths.push(r.foto_lokasi);
+      if (r.lampiran) paths.push(r.lampiran);
+      if (r.foto_profil) paths.push(r.foto_profil);
+    }
     const signedUrls = await getSignedUrls(paths);
 
     const data = records.map((r) => ({
@@ -72,13 +79,22 @@ async function getRekapDetail(req, res) {
       tanggal: r.tanggal,
       nama: r.nama,
       nip_email: r.nip_email,
+      jabatan: r.jabatan || null,
+      foto_profil: r.foto_profil ? (signedUrls[r.foto_profil] || null) : null,
       shift_nama: r.shift_nama,
+      shift_jam_masuk: r.shift_jam_masuk ? String(r.shift_jam_masuk).slice(0, 5) : null,
+      shift_jam_pulang: r.shift_jam_pulang ? String(r.shift_jam_pulang).slice(0, 5) : null,
       lokasi_nama: r.lokasi_nama,
       waktu_scan: r.waktu_scan,
       status: r.status,
       jarak_meter: r.jarak_meter,
+      accuracy: r.accuracy,
+      latitude: r.latitude,
+      longitude: r.longitude,
       sumber: r.sumber,
       foto_lokasi: r.foto_lokasi ? (signedUrls[r.foto_lokasi] || null) : null,
+      lampiran: r.lampiran ? (signedUrls[r.lampiran] || null) : null,
+      lampiran_nama: r.lampiran_nama || null,
       catatan: r.catatan,
       dibuat_pada: r.dibuat_pada,
     }));

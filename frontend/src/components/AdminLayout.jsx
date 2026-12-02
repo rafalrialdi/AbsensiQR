@@ -160,14 +160,12 @@ export default function AdminLayout() {
     }
   }, [navigate, queryClient]);
 
-  const pageTitle = useMemo(() => {
-    const found = PAGE_TITLES.find((item) =>
-      item.path === '/admin'
-        ? location.pathname === '/admin'
-        : location.pathname.startsWith(item.path)
-    );
-    return found?.title || 'Dashboard';
-  }, [location.pathname]);
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
+  const matchedPage = useMemo(
+    () => PAGE_TITLES.find((item) => item.path === normalizedPath) || null,
+    [normalizedPath]
+  );
+  const pageTitle = matchedPage?.title || '';
 
   const formattedToday = useMemo(() => {
     return new Intl.DateTimeFormat('id-ID', {
@@ -377,30 +375,45 @@ export default function AdminLayout() {
         }`}
       >
         {/* Topbar */}
-        <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur-md border-b border-border/60 no-print">
-          <div className="h-18 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+        {matchedPage ? (
+          <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur-md no-print">
+            <div className="h-18 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(true)}
+                  className="lg:hidden p-2 rounded-xl bg-surface border border-border text-ink hover:bg-surface-subtle cursor-pointer"
+                  aria-label="Buka menu"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+                <div className="flex flex-col min-w-0">
+                  <AnimatedHeading
+                    text={pageTitle}
+                    as="h1"
+                    className="font-display font-extrabold text-2xl sm:text-[2rem] leading-[1.1] text-ink tracking-tight truncate"
+                  />
+                  <p className="text-xs font-semibold text-ink-muted mt-0.5 tabular-nums">
+                    {formattedToday}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </header>
+        ) : (
+          <header className="lg:hidden sticky top-0 z-30 bg-paper/95 backdrop-blur-md no-print">
+            <div className="h-14 px-4 sm:px-6 flex items-center">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-2 rounded-xl bg-surface border border-border text-ink hover:bg-surface-subtle cursor-pointer"
+                className="p-2 rounded-xl bg-surface border border-border text-ink hover:bg-surface-subtle cursor-pointer"
                 aria-label="Buka menu"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="flex flex-col min-w-0">
-                <AnimatedHeading
-                  text={pageTitle}
-                  as="h1"
-                  className="font-display font-extrabold text-2xl sm:text-[2rem] leading-[1.1] text-ink tracking-tight truncate"
-                />
-                <p className="text-xs font-semibold text-ink-muted mt-0.5 tabular-nums">
-                  {formattedToday}
-                </p>
-              </div>
             </div>
-          </div>
-        </header>
+          </header>
+        )}
 
         {/* Page Content */}
         <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6">

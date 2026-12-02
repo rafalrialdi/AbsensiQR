@@ -8,7 +8,9 @@ const AdminLayout = lazy(() => import('./components/AdminLayout'));
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
 const RekapPage = lazy(() => import('./pages/admin/RekapPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
+const UserCreatePage = lazy(() => import('./pages/admin/UserCreatePage'));
 const UserDetailPage = lazy(() => import('./pages/admin/UserDetailPage'));
+const UserEditPage = lazy(() => import('./pages/admin/UserEditPage'));
 const ChatPage = lazy(() => import('./pages/admin/ChatPage'));
 const LocationsPage = lazy(() => import('./pages/admin/LocationsPage'));
 const ShiftsPage = lazy(() => import('./pages/admin/ShiftsPage'));
@@ -41,7 +43,9 @@ export default function App() {
             <Route index element={<DashboardPage />} />
             <Route path="rekap" element={<RekapPage />} />
             <Route path="users" element={<UsersPage />} />
+            <Route path="users/new" element={<UserCreatePage />} />
             <Route path="users/:id" element={<UserDetailPage />} />
+            <Route path="users/:id/edit" element={<UserEditPage />} />
             <Route path="chat" element={<ChatPage />} />
             <Route path="settings/locations" element={<LocationsPage />} />
             <Route path="settings/shifts" element={<ShiftsPage />} />

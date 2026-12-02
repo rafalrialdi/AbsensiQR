@@ -1,8 +1,10 @@
 const bcrypt = require('bcryptjs');
+const sharp = require('sharp');
 const pool = require('../../config/database');
 const { sendSuccess, sendError } = require('../../utils/response');
-const { generateRandomPassword } = require('../../utils/helpers');
-const { getSignedUrl, getSignedUrls } = require('../../utils/storage');
+const { generateRandomPassword, dayjs } = require('../../utils/helpers');
+const { uploadFile, deleteFile, getSignedUrl, getSignedUrls } = require('../../utils/storage');
+const { validateImageFile } = require('../../utils/fileValidation');
 const { logAudit } = require('../../utils/audit');
 
 /**
@@ -304,7 +306,7 @@ const getUserById = async (req, res) => {
     // Schedule exceptions
     const [exceptions] = await pool.query(
       `SELECT se.id, se.tanggal, se.tipe, se.catatan, se.shift_id,
-              s.nama AS nama_shift
+              s.nama AS nama_shift, s.jam_masuk AS shift_jam_masuk, s.jam_pulang AS shift_jam_pulang
        FROM schedule_exceptions se
        LEFT JOIN shifts s ON se.shift_id = s.id
        WHERE se.user_id = ?
@@ -561,6 +563,86 @@ const toggleAktif = async (req, res) => {
   }
 };
 
+/**
+ * PUT /api/admin/users/:id/foto
+ * Upload/update target user profile photo (Admin)
+ */
+const uploadUserFoto = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!req.file) {
+      return sendError(res, 'File foto wajib diupload', 400);
+    }
+
+    const validation = await validateImageFile(req.file.buffer, req.file.mimetype, 2);
+    if (!validation.valid) {
+      return sendError(res, validation.message, 400);
+    }
+
+    const [users] = await pool.query(
+      'SELECT id, foto_profil FROM users WHERE id = ? LIMIT 1',
+      [id]
+    );
+    if (users.length === 0) {
+      return sendError(res, 'User tidak ditemukan', 404);
+    }
+
+    const oldFotoPath = users[0].foto_profil;
+
+    const processedBuffer = await sharp(req.file.buffer)
+      .resize(400, 400, {
+        fit: 'cover',
+        position: 'center',
+      })
+      .rotate()
+      .withMetadata({ orientation: undefined })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+
+    const now = dayjs();
+    const folder = `foto-profil/${now.format('YYYY')}/${now.format('MM')}`;
+
+    const uploadResult = await uploadFile(processedBuffer, folder, 'foto.jpg', 'image/jpeg');
+    if (uploadResult.error) {
+      return sendError(res, 'Gagal mengunggah foto profil', 500);
+    }
+    const uploadPath = uploadResult.path;
+
+    if (oldFotoPath) {
+      try {
+        await deleteFile(oldFotoPath);
+      } catch (err) {
+        console.error('Error deleting old foto:', err);
+      }
+    }
+
+    await pool.query(
+      'UPDATE users SET foto_profil = ?, diubah_pada = NOW() WHERE id = ?',
+      [uploadPath, id]
+    );
+
+    const fotoUrl = await getSignedUrl(uploadPath);
+
+    await logAudit(
+      req.user.id,
+      'ADMIN_UPDATE_FOTO_PROFIL',
+      'users',
+      id,
+      { foto_profil: oldFotoPath },
+      { foto_profil: uploadPath }
+    );
+
+    return sendSuccess(res, 'Foto profil user berhasil diperbarui', {
+      foto_profil: uploadPath,
+      foto_profil_url: fotoUrl,
+    });
+  } catch (error) {
+    console.error('Admin upload user foto error:', error);
+    return sendError(res, 'Terjadi kesalahan pada server', 500);
+  }
+};
+
 module.exports = {
   getUsers,
   createUser,
@@ -568,4 +650,5 @@ module.exports = {
   updateUser,
   resetPassword,
   toggleAktif,
+  uploadUserFoto,
 };
