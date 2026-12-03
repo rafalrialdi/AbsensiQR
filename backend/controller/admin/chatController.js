@@ -12,14 +12,20 @@ async function getConversations(req, res) {
 
     let query = `
       SELECT c.id, c.user_id, c.terakhir_pesan_pada,
-             u.nama, u.nip_email, u.foto_profil,
+             u.nama, u.nip_email, u.foto_profil, u.jabatan, u.departemen, u.shift_default_id,
              (SELECT COUNT(*) FROM messages m 
               WHERE m.conversation_id = c.id 
               AND m.pengirim_role = 'user' 
               AND m.dibaca_pada IS NULL) as unread_count,
              (SELECT m2.isi FROM messages m2 
               WHERE m2.conversation_id = c.id 
-              ORDER BY m2.id DESC LIMIT 1) as last_message
+              ORDER BY m2.id DESC LIMIT 1) as last_message,
+             (SELECT m3.lampiran_nama FROM messages m3
+              WHERE m3.conversation_id = c.id
+              ORDER BY m3.id DESC LIMIT 1) as last_lampiran_nama,
+             (SELECT m4.lampiran_tipe FROM messages m4
+              WHERE m4.conversation_id = c.id
+              ORDER BY m4.id DESC LIMIT 1) as last_lampiran_tipe
       FROM conversations c
       JOIN users u ON c.user_id = u.id
     `;
@@ -43,9 +49,14 @@ async function getConversations(req, res) {
       user_id: c.user_id,
       nama: c.nama,
       nip_email: c.nip_email,
+      jabatan: c.jabatan,
+      departemen: c.departemen,
+      shift_default_id: c.shift_default_id,
       foto_profil: c.foto_profil ? (signedUrls[c.foto_profil] || null) : null,
       unread_count: c.unread_count,
       last_message: c.last_message,
+      last_lampiran_nama: c.last_lampiran_nama,
+      last_lampiran_tipe: c.last_lampiran_tipe,
       terakhir_pesan_pada: c.terakhir_pesan_pada,
     }));
 

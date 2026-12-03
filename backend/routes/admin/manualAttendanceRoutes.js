@@ -13,6 +13,7 @@ router.post('/attendance/manual', uploadAttachment.single('lampiran'), [
   body('shift_id').isInt().withMessage('Shift wajib dipilih'),
   body('status').isIn(['Hadir', 'Terlambat', 'Izin', 'Sakit']).withMessage('Status tidak valid'),
   body('catatan').notEmpty().withMessage('Catatan alasan wajib diisi'),
+  body('lampiran_path').optional({ nullable: true }).isString().trim(),
 ], validate, manualAttendanceController.createManualAttendance);
 
 router.put('/attendance/:id', [

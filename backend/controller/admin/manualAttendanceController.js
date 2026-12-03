@@ -7,7 +7,7 @@ const { validateAttachment } = require('../../utils/fileValidation');
 
 async function createManualAttendance(req, res) {
   try {
-    const { user_id, tanggal, shift_id, status, catatan } = req.body;
+    const { user_id, tanggal, shift_id, status, catatan, lampiran_path } = req.body;
 
     if (!catatan || catatan.trim().length === 0) {
       return sendError(res, 'Catatan alasan wajib diisi untuk absen manual', 422);
@@ -59,6 +59,21 @@ async function createManualAttendance(req, res) {
       }
       lampiranPath = result.path;
       lampiranNama = originalname;
+    } else if (lampiran_path) {
+      // Reuse an existing chat attachment that belongs to this employee's conversation
+      const [owned] = await pool.query(
+        `SELECT m.lampiran, m.lampiran_nama
+         FROM messages m
+         JOIN conversations c ON m.conversation_id = c.id
+         WHERE m.lampiran = ? AND c.user_id = ?
+         LIMIT 1`,
+        [lampiran_path, user_id]
+      );
+      if (owned.length === 0) {
+        return sendError(res, 'Lampiran chat tidak ditemukan untuk karyawan ini', 404);
+      }
+      lampiranPath = owned[0].lampiran;
+      lampiranNama = owned[0].lampiran_nama || null;
     }
 
     // Insert record
