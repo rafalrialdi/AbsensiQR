@@ -408,9 +408,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/AdminLayout.jsx": {
-    "mtime": 1796271292.8282926,
-    "seen": 1796271304.7601273,
-    "ast_hash": "212b23b29e8dcf5b9266dc198f8465e9",
+    "mtime": 1796273040.253652,
+    "seen": 1796273049.4521024,
+    "ast_hash": "8da69926a978589c394acceb7f25d497",
     "semantic_hash": ""
   },
   "frontend/src/lib/socket.js": {
@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/ChatPage.jsx": {
-    "mtime": 1796272325.3293521,
-    "seen": 1796272343.317305,
-    "ast_hash": "e8f0c361dac988048f689980fd80406b",
+    "mtime": 1796273550.1311443,
+    "seen": 1796273558.7815766,
+    "ast_hash": "2eba27e16f1b87e64fe8567298be55f1",
     "semantic_hash": ""
   },
   "frontend/src/components/AnimatedCounter.jsx": {

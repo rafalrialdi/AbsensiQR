@@ -242,7 +242,7 @@ export default function AdminLayout() {
   return (
     <div
       className={`bg-paper text-ink flex flex-col ${
-        isChatRoute ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+        isChatRoute ? 'min-h-[100dvh] md:h-[100dvh] md:overflow-hidden' : 'min-h-screen'
       }`}
     >
       {/* Mobile Overlay */}
@@ -376,7 +376,7 @@ export default function AdminLayout() {
       <div
         className={`flex-1 flex flex-col transition-all duration-200 ${
           collapsed ? 'lg:pl-[84px]' : 'lg:pl-[260px]'
-        } ${isChatRoute ? 'min-h-0 overflow-hidden' : 'min-h-screen'}`}
+        } ${isChatRoute ? 'min-h-0 md:overflow-hidden' : 'min-h-screen'}`}
       >
         {/* Topbar */}
         {matchedPage ? (
@@ -423,7 +423,7 @@ export default function AdminLayout() {
         <main
           className={
             isChatRoute
-              ? 'flex-1 min-h-0 w-full flex flex-col overflow-hidden px-4 sm:px-6 lg:px-8 py-4 lg:py-6'
+              ? 'flex-1 min-h-0 w-full flex flex-col px-4 sm:px-6 lg:px-8 py-4 lg:py-6'
               : 'flex-1 w-full px-4 sm:px-6 lg:px-8 py-6'
           }
         >

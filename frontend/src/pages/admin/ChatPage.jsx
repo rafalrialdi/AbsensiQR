@@ -12,6 +12,7 @@ import {
   Check,
   CheckCheck,
   ChevronLeft,
+  MoreVertical,
   CalendarClock,
   ArrowLeftRight,
   KeyRound,
@@ -127,6 +128,7 @@ export default function ChatPage() {
   const [attachForm, setAttachForm] = useState({ shift_id: '', status: 'Izin', catatan: '' });
   const [attachError, setAttachError] = useState('');
   const [toastMsg, setToastMsg] = useState('');
+  const [actionsOpen, setActionsOpen] = useState(false);
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   const convListRef = useRef(null);
@@ -194,7 +196,14 @@ export default function ChatPage() {
       socket.emit('message:read', { conversation_id: selectedConv.id });
     }
     const el = msgListRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    // Desktop: the stream is its own scroll container.
+    // Mobile: the page scrolls, so jump the window instead.
+    if (window.matchMedia('(min-width: 768px)').matches) {
+      el.scrollTop = el.scrollHeight;
+    } else {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'auto' });
+    }
   }, [selectedConv?.id, messages.length]);
 
   // Listen realtime incoming messages
@@ -378,16 +387,16 @@ export default function ChatPage() {
   if (loadingConvs) return <TableSkeleton rows={6} />;
 
   return (
-    <div className="w-full flex-1 min-h-0 bg-surface rounded-2xl border border-border shadow-(--shadow-card) flex flex-col md:flex-row overflow-hidden">
+    <div className="w-full flex-1 md:min-h-0 bg-transparent md:bg-surface rounded-none md:rounded-2xl border-0 md:border md:border-border shadow-none md:shadow-(--shadow-card) flex flex-col md:flex-row md:overflow-hidden">
       {/* PANEL KIRI — DAFTAR PERCAKAPAN */}
       <section
-        className={`w-full md:w-[350px] lg:w-[360px] flex-1 min-h-0 min-w-0 md:flex-none flex-col bg-surface border-r border-border ${
+        className={`w-full md:w-[350px] lg:w-[360px] flex-1 min-h-0 min-w-0 md:flex-none flex-col bg-transparent md:bg-surface md:border-r md:border-border ${
           selectedConv ? 'hidden md:flex' : 'flex'
         }`}
       >
-        <div className="p-5 border-b border-border/80 flex flex-col gap-3.5 bg-surface flex-shrink-0">
+        <div className="pb-3 md:p-5 md:border-b md:border-border/80 flex flex-col gap-3 md:gap-3.5 bg-transparent md:bg-surface flex-shrink-0">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-[20px] text-ink font-extrabold tracking-tight">
+            <h2 className="font-display text-[22px] md:text-[20px] text-ink font-extrabold tracking-tight">
               Percakapan
             </h2>
           </div>
@@ -398,7 +407,7 @@ export default function ChatPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari nama"
-              className="w-full h-[44px] pl-10 pr-4 bg-surface rounded-2xl border-2 border-border text-ink placeholder:text-ink-muted font-body text-[14px] font-medium focus:outline-none focus:border-ink transition-colors shadow-[0_1px_2px_rgba(14,26,68,0.05)]"
+              className="w-full h-12 md:h-[44px] pl-10 md:pl-10 pr-4 bg-surface rounded-full md:rounded-2xl border-2 border-border text-ink placeholder:text-ink-muted font-body text-[15px] md:text-[14px] font-medium focus:outline-none focus:border-ink transition-colors shadow-[0_1px_2px_rgba(14,26,68,0.05)]"
             />
           </div>
         </div>
@@ -406,7 +415,7 @@ export default function ChatPage() {
         <div
           ref={convListRef}
           data-lenis-prevent
-          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar divide-y divide-border/60"
+          className="flex-1 min-h-0 overflow-visible md:overflow-y-auto md:overflow-x-hidden no-scrollbar space-y-1.5 md:space-y-0 md:divide-y md:divide-border/60"
         >
           {conversations.length === 0 ? (
             <div className="px-6 py-10 text-center flex flex-col items-center gap-2">
@@ -435,11 +444,14 @@ export default function ChatPage() {
                   key={conv.id}
                   data-anim-id={conv.id}
                   type="button"
-                  onClick={() => setSelectedConv(conv)}
-                  className={`relative w-full px-5 py-3.5 flex items-center gap-3.5 text-left transition-all cursor-pointer ${
+                  onClick={() => {
+                    setActionsOpen(false);
+                    setSelectedConv(conv);
+                  }}
+                  className={`relative w-full p-3.5 md:px-5 md:py-3.5 flex items-center gap-3 md:gap-3.5 text-left transition-all cursor-pointer rounded-2xl md:rounded-none border md:border-0 ${
                     isSelected
-                      ? 'bg-sky-tint border-l-[3px] border-sky'
-                      : 'hover:bg-surface-subtle border-l-[3px] border-transparent'
+                      ? 'bg-sky-tint border-sky md:border-l-[3px] md:border-sky shadow-[0_4px_0_rgba(14,26,68,0.06)] md:shadow-none'
+                      : 'bg-surface md:bg-transparent border-border md:border-transparent hover:bg-surface-subtle shadow-[0_4px_0_rgba(14,26,68,0.06)] md:shadow-none'
                   }`}
                 >
                   <div className="relative flex-shrink-0">
@@ -447,11 +459,11 @@ export default function ChatPage() {
                       <img
                         src={conv.foto_profil}
                         alt={conv.nama}
-                        className="w-11 h-11 rounded-full object-cover border border-border shadow-[0_2px_0_rgba(14,26,68,0.12)]"
+                        className="w-12 h-12 md:w-11 md:h-11 rounded-full object-cover border border-white md:border-border shadow-[0_2px_0_rgba(14,26,68,0.12)]"
                       />
                     ) : (
                       <div
-                        className={`w-11 h-11 rounded-full font-display text-[15px] flex items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.12)] ${tone}`}
+                        className={`w-12 h-12 md:w-11 md:h-11 rounded-full font-display text-[15px] flex items-center justify-center font-extrabold border border-white md:border-0 shadow-[0_2px_0_rgba(14,26,68,0.12)] ${tone}`}
                       >
                         {initialsOf(conv.nama)}
                       </div>
@@ -489,7 +501,7 @@ export default function ChatPage() {
                         <span className="truncate">{previewText}</span>
                       </p>
                       {conv.unread_count > 0 && (
-                        <span className="flex-shrink-0 bg-tomato text-white font-display text-[11px] font-extrabold px-2 h-5 min-w-5 rounded-full flex items-center justify-center shadow-[0_2px_0_rgba(163,32,22,0.35)] tabular-nums">
+                        <span className="flex-shrink-0 bg-tomato text-ink md:text-white font-display text-[11px] font-extrabold px-1.5 md:px-2 h-5 min-w-5 rounded-full flex items-center justify-center shadow-[0_2px_0_rgba(163,32,22,0.35)] tabular-nums">
                           {conv.unread_count}
                         </span>
                       )}
@@ -504,7 +516,7 @@ export default function ChatPage() {
 
       {/* PANEL KANAN — PERCAKAPAN AKTIF */}
       <main
-        className={`flex-1 min-w-0 min-h-0 bg-surface flex-col ${
+        className={`flex-1 min-w-0 min-h-0 bg-transparent md:bg-surface flex-col ${
           selectedConv ? 'flex' : 'hidden md:flex'
         }`}
       >
@@ -523,13 +535,17 @@ export default function ChatPage() {
         ) : (
           <>
             {/* Header percakapan aktif (sticky) */}
-            <header className="sticky top-0 z-10 min-h-[76px] flex-shrink-0 px-4 sm:px-6 lg:px-8 py-2 bg-surface border-b border-border flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+            <header className="sticky top-14 md:top-0 z-20 flex-shrink-0 bg-paper/95 md:bg-surface backdrop-blur-md border-b border-border px-4 md:px-4 lg:px-8 py-2.5 md:py-2 md:min-h-[76px] flex items-center justify-between gap-3 shadow-[0_4px_12px_rgba(14,26,68,0.05)] md:shadow-none">
+              <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
                 <button
                   type="button"
-                  onClick={() => setSelectedConv(null)}
+                  onClick={() => {
+                    setActionsOpen(false);
+                    setSelectedConv(null);
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                  }}
                   aria-label="Kembali ke daftar percakapan"
-                  className="md:hidden w-9 h-9 rounded-full bg-surface border-[1.5px] border-border-strong text-ink flex items-center justify-center shadow-[0_3px_0_rgba(14,26,68,0.10)] hover:bg-surface-subtle transition-all flex-shrink-0 cursor-pointer"
+                  className="md:hidden w-11 h-11 rounded-full bg-surface border border-border text-ink flex items-center justify-center shadow-[0_4px_0_rgba(14,26,68,0.08)] active:translate-y-0.5 active:shadow-[0_2px_0_rgba(14,26,68,0.08)] transition-all flex-shrink-0 cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -537,28 +553,34 @@ export default function ChatPage() {
                   <img
                     src={selectedConv.foto_profil}
                     alt={selectedConv.nama}
-                    className="hidden sm:block w-11 h-11 rounded-full object-cover border border-border flex-shrink-0 shadow-[0_2px_0_rgba(14,26,68,0.18)]"
+                    className="w-10 h-10 md:w-11 md:h-11 rounded-full object-cover border border-border flex-shrink-0 shadow-[0_2px_0_rgba(14,26,68,0.18)]"
                   />
                 ) : (
                   <div
-                    className={`hidden sm:flex w-11 h-11 rounded-full font-display text-[16px] items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.18)] flex-shrink-0 ${selectedTone}`}
+                    className={`flex w-10 h-10 md:w-11 md:h-11 rounded-full font-display text-[15px] md:text-[16px] items-center justify-center font-extrabold shadow-[0_2px_0_rgba(14,26,68,0.18)] flex-shrink-0 ${selectedTone}`}
                   >
                     {initialsOf(selectedConv.nama)}
                   </div>
                 )}
-                <div className="flex items-center min-w-0">
-                  <h2 className="font-display text-[17px] text-ink font-extrabold truncate">
+                <div className="flex flex-col min-w-0">
+                  <h2 className="font-display text-[16px] md:text-[17px] text-ink font-extrabold truncate leading-tight tracking-tight">
                     {selectedConv.nama}
                     {selectedConv.jabatan && (
-                      <span className="hidden sm:inline font-body text-[14px] text-ink-muted font-medium ml-1.5">
+                      <span className="hidden md:inline font-body text-[14px] text-ink-muted font-medium ml-1.5">
                         • {selectedConv.jabatan}
                       </span>
                     )}
                   </h2>
+                  {selectedConv.jabatan ? (
+                    <p className="md:hidden font-body text-[12px] text-ink-muted font-medium truncate leading-tight mt-0.5">
+                      {selectedConv.jabatan}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-shrink-0 whitespace-nowrap">
+              {/* Desktop actions */}
+              <div className="hidden md:flex items-center gap-2 flex-shrink-0 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => navigate(`/admin/users/${selectedConv.user_id}`)}
@@ -587,13 +609,57 @@ export default function ChatPage() {
                   <span className="hidden xl:inline">Reset password</span>
                 </button>
               </div>
+
+              {/* Mobile actions menu */}
+              <div className="relative md:hidden flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActionsOpen((v) => !v)}
+                  aria-label="Menu opsi karyawan"
+                  aria-expanded={actionsOpen}
+                  className="w-11 h-11 rounded-full bg-surface border border-border text-ink flex items-center justify-center shadow-[0_4px_0_rgba(14,26,68,0.08)] active:translate-y-0.5 active:shadow-[0_2px_0_rgba(14,26,68,0.08)] transition-all cursor-pointer"
+                >
+                  <MoreVertical className="w-5 h-5" />
+                </button>
+
+                {actionsOpen && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Tutup menu"
+                      onClick={() => setActionsOpen(false)}
+                      className="fixed inset-0 z-30 cursor-default"
+                    />
+                    <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[228px] bg-surface border border-border rounded-2xl shadow-[0_12px_28px_-12px_rgba(14,26,68,0.3)] p-1.5 flex flex-col gap-0.5">
+                      {[
+                        { icon: CalendarClock, label: 'Absen manual', tone: 'text-[#005EB5]' },
+                        { icon: ArrowLeftRight, label: 'Tukar jadwal', tone: 'text-saffron' },
+                        { icon: KeyRound, label: 'Reset password', tone: 'text-ink-muted' },
+                      ].map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => {
+                            setActionsOpen(false);
+                            navigate(`/admin/users/${selectedConv.user_id}`);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-left font-body text-[14px] font-bold text-ink hover:bg-surface-subtle transition-colors cursor-pointer"
+                        >
+                          <item.icon className={`w-[18px] h-[18px] flex-shrink-0 ${item.tone}`} />
+                          <span>{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </header>
 
             {/* Area pesan */}
             <div
               ref={msgListRef}
               data-lenis-prevent
-              className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar px-4 py-6 sm:px-6 lg:px-8 flex flex-col gap-6 bg-paper/40"
+              className="flex-1 md:min-h-0 md:overflow-y-auto md:overflow-x-hidden no-scrollbar px-4 pt-3 pb-6 md:px-4 md:py-6 sm:px-6 lg:px-8 flex flex-col gap-4 md:gap-6 bg-transparent md:bg-paper/40"
             >
               {loadingMsgs ? (
                 <div className="flex justify-center py-8">
@@ -613,8 +679,8 @@ export default function ChatPage() {
                   if (item.kind === 'day') {
                     return (
                       <div key={item.key} className="flex items-center justify-center my-1">
-                        <div className="bg-surface px-4 py-1.5 rounded-full border border-border shadow-[0_2px_0_rgba(14,26,68,0.06)] flex items-center gap-1.5">
-                          <CalendarClock className="w-[15px] h-[15px] text-ink-muted" />
+                        <div className="bg-surface md:bg-surface px-3 md:px-4 py-1 md:py-1.5 rounded-full border-0 md:border md:border-border shadow-[0_2px_0_rgba(14,26,68,0.06)] flex items-center gap-1.5">
+                          <CalendarClock className="w-[14px] h-[14px] md:w-[15px] md:h-[15px] text-ink-muted" />
                           <span className="font-body text-[11px] text-ink-muted uppercase font-extrabold tracking-wider">
                             {item.label}
                           </span>
@@ -633,28 +699,28 @@ export default function ChatPage() {
                       <div
                         key={item.key}
                         data-anim-id={m.id}
-                        className="flex flex-col items-end self-end max-w-[85%] lg:max-w-[70%]"
+                        className="flex flex-col items-end self-end max-w-[88%] md:max-w-[85%] lg:max-w-[70%]"
                       >
-                        <div className="flex flex-col items-end">
-                          <span className="font-body text-[12px] text-ink-soft font-extrabold mb-1 mr-2 flex items-center gap-1">
+                        <div className="flex flex-col items-end w-full">
+                          <span className="font-body text-[13px] md:text-[12px] text-ink font-bold md:text-ink-soft md:font-extrabold mb-1 mr-1 md:mr-2 flex items-center gap-1">
                             {m.pengirim_nama || 'Admin'}
                           </span>
-                          <div className="bg-ink text-surface rounded-2xl rounded-br-[6px] p-4 shadow-[0_5px_0_rgba(14,26,68,0.24)] flex flex-col gap-3 max-w-full">
+                          <div className="bg-surface text-ink border border-border md:bg-ink md:text-surface md:border-0 rounded-2xl rounded-br-[6px] p-3 md:p-4 shadow-[0_4px_0_rgba(14,26,68,0.06)] md:shadow-[0_5px_0_rgba(14,26,68,0.24)] flex flex-col gap-2.5 md:gap-3 max-w-full">
                             {m.lampiran && (
                               <a
                                 href={m.lampiran}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="flex items-center gap-3 p-3 bg-ink-soft/40 border border-mist/25 rounded-xl hover:bg-ink-soft transition-all cursor-pointer"
+                                className="flex items-center gap-3 p-3 bg-surface-subtle md:bg-ink-soft/40 border border-border md:border-mist/25 rounded-xl hover:bg-surface-tint md:hover:bg-ink-soft transition-all cursor-pointer"
                               >
-                                <div className="w-10 h-10 rounded-xl bg-butter/15 border border-butter/40 text-butter flex items-center justify-center flex-shrink-0">
+                                <div className="w-10 h-10 rounded-xl bg-tomato/10 text-tomato border border-tomato/25 md:bg-butter/15 md:border-butter/40 md:text-butter flex items-center justify-center flex-shrink-0">
                                   <FileText className="w-6 h-6" />
                                 </div>
                                 <div className="flex flex-col min-w-0 leading-tight">
                                   <span className="font-display text-[14px] font-bold truncate">
                                     {m.lampiran_nama || 'Lampiran'}
                                   </span>
-                                  <span className="font-body text-[12px] text-mist font-medium truncate">
+                                  <span className="font-body text-[12px] text-ink-muted md:text-mist font-medium truncate">
                                     {[formatSize(m.lampiran_ukuran), typeLabel(m.lampiran_tipe, m.lampiran_nama)]
                                       .filter(Boolean)
                                       .join(' • ')}
@@ -663,11 +729,11 @@ export default function ChatPage() {
                               </a>
                             )}
                             {m.isi && (
-                              <p className="font-body text-[15px] text-surface font-medium leading-relaxed whitespace-pre-wrap break-words">
+                              <p className="font-body text-[15px] text-ink md:text-surface font-medium leading-relaxed whitespace-pre-wrap break-words">
                                 {m.isi}
                               </p>
                             )}
-                            <div className="flex items-center justify-end gap-1 text-mist text-[12px] font-semibold pt-0.5">
+                            <div className="hidden md:flex items-center justify-end gap-1 text-mist text-[12px] font-semibold pt-0.5">
                               <span className="tabular-nums font-bold">{time}</span>
                               <span>•</span>
                               <span>{m.dibaca_pada ? 'Terbaca' : 'Terkirim'}</span>
@@ -678,6 +744,17 @@ export default function ChatPage() {
                               )}
                             </div>
                           </div>
+                          {/* Mobile metadata (outside bubble, per Stitch ref) */}
+                          <div className="flex md:hidden items-center gap-1 mt-1.5 pr-1 text-ink-muted text-[12px] font-medium">
+                            <span className="tabular-nums">{time}</span>
+                            <span>•</span>
+                            <span>{m.dibaca_pada ? 'Terbaca' : 'Terkirim'}</span>
+                            {m.dibaca_pada ? (
+                              <CheckCheck className="w-[15px] h-[15px] text-[#005EB5]" />
+                            ) : (
+                              <Check className="w-[15px] h-[15px] text-ink-muted" />
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -687,14 +764,14 @@ export default function ChatPage() {
                     <div
                       key={item.key}
                       data-anim-id={m.id}
-                      className="flex flex-col items-start self-start max-w-[85%] lg:max-w-[70%]"
+                      className="flex flex-col items-start self-start max-w-[86%] md:max-w-[85%] lg:max-w-[70%]"
                     >
-                      <div className="flex items-end gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-full bg-[#005EB5] text-white font-display text-[11px] flex items-center justify-center font-extrabold flex-shrink-0 shadow-[0_2px_0_rgba(14,26,68,0.18)] mb-1">
+                      <div className="flex items-end gap-2.5 min-w-0 w-full">
+                        <div className="hidden md:flex w-8 h-8 rounded-full bg-[#005EB5] text-white font-display text-[11px] items-center justify-center font-extrabold flex-shrink-0 shadow-[0_2px_0_rgba(14,26,68,0.18)] mb-1">
                           {initialsOf(m.pengirim_nama || selectedConv.nama)}
                         </div>
-                        <div className="flex flex-col min-w-0">
-                          <div className="bg-surface rounded-2xl rounded-bl-[6px] border border-border p-3.5 shadow-[0_4px_0_rgba(14,26,68,0.06)] flex flex-col gap-3 max-w-[420px]">
+                        <div className="flex flex-col min-w-0 flex-1 md:flex-none">
+                          <div className="bg-surface rounded-2xl rounded-bl-[6px] border border-border p-2.5 md:p-3.5 shadow-[0_6px_0_rgba(14,26,68,0.07)] md:shadow-[0_4px_0_rgba(14,26,68,0.06)] flex flex-col gap-2 md:gap-3 max-w-full md:max-w-[420px]">
                             {hasImage && (
                               <a
                                 href={m.lampiran}
@@ -702,13 +779,14 @@ export default function ChatPage() {
                                 rel="noreferrer"
                                 className="block rounded-xl overflow-hidden bg-surface-subtle border border-border"
                               >
-                                <div className="relative w-full aspect-[4/3] max-h-[260px] overflow-hidden bg-surface-subtle">
+                                <div className="relative w-full aspect-[4/3] max-h-[220px] md:max-h-[260px] overflow-hidden bg-surface-subtle">
                                   <img
                                     src={m.lampiran}
                                     alt={m.lampiran_nama || 'Lampiran gambar'}
-                                    className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                                    className="w-full h-full object-cover object-top transition-transform duration-300 hover:scale-105"
                                   />
-                                  <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-ink/85 text-white backdrop-blur-sm font-body text-[11px] font-extrabold flex items-center gap-1 shadow-sm max-w-[85%]">
+                                  <div className="absolute bottom-2 left-2 md:bottom-auto md:top-2 px-2.5 py-1 rounded-full bg-ink/85 text-white backdrop-blur-sm font-body text-[12px] md:text-[11px] font-medium md:font-extrabold flex items-center gap-1.5 shadow-sm max-w-[85%]">
+                                    <ImageIcon className="w-[14px] h-[14px] text-butter flex-shrink-0" />
                                     <span className="truncate">{m.lampiran_nama || 'gambar.jpg'}</span>
                                   </div>
                                 </div>
@@ -720,49 +798,49 @@ export default function ChatPage() {
                                 href={m.lampiran}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="flex items-center justify-between gap-3 p-3 bg-surface-subtle border border-border rounded-xl hover:bg-surface-tint transition-all cursor-pointer shadow-[0_1px_2px_rgba(14,26,68,0.05)] group/file"
+                                className="flex items-center justify-between gap-2.5 md:gap-3 p-2.5 md:p-3 bg-surface-subtle border border-border rounded-xl hover:bg-surface-tint transition-all cursor-pointer shadow-sm md:shadow-[0_1px_2px_rgba(14,26,68,0.05)] group/file"
                               >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <div className="w-10 h-10 rounded-xl bg-tomato/10 border border-tomato/30 text-tomato flex items-center justify-center flex-shrink-0">
-                                    <FileText className="w-6 h-6" />
+                                <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
+                                  <div className="w-10 h-10 rounded-lg md:rounded-xl bg-tomato/10 md:bg-tomato/10 border border-tomato/25 md:border-tomato/30 text-tomato flex items-center justify-center flex-shrink-0 shadow-sm md:shadow-none">
+                                    <FileText className="w-[22px] h-[22px] md:w-6 md:h-6" />
                                   </div>
                                   <div className="flex flex-col min-w-0 leading-tight">
-                                    <span className="font-display text-[14px] text-ink font-bold truncate group-hover/file:text-[#005EB5] transition-colors">
+                                    <span className="font-body text-[15px] md:font-display md:text-[14px] text-ink font-bold truncate group-hover/file:text-[#005EB5] transition-colors">
                                       {m.lampiran_nama || 'Lampiran'}
                                     </span>
-                                    <span className="font-body text-[12px] text-ink-muted font-medium truncate">
+                                    <span className="font-body text-[12px] text-ink-muted font-medium truncate mt-0.5">
                                       {[formatSize(m.lampiran_ukuran), typeLabel(m.lampiran_tipe, m.lampiran_nama)]
                                         .filter(Boolean)
                                         .join(' • ')}
                                     </span>
                                   </div>
                                 </div>
-                                <span className="w-9 h-9 rounded-full bg-surface border border-border text-ink flex items-center justify-center group-hover/file:bg-butter group-hover/file:border-ink transition-all shadow-[0_3px_0_rgba(14,26,68,0.10)] flex-shrink-0">
-                                  <Download className="w-[19px] h-[19px]" />
+                                <span className="w-9 h-9 rounded-full bg-surface border-0 md:border md:border-border text-ink flex items-center justify-center group-hover/file:bg-butter group-hover/file:border-ink transition-all shadow-[0_2px_0_rgba(14,26,68,0.08)] md:shadow-[0_3px_0_rgba(14,26,68,0.10)] flex-shrink-0">
+                                  <Download className="w-[18px] h-[18px] md:w-[19px] md:h-[19px]" />
                                 </span>
                               </a>
                             )}
 
                             {m.isi && (
-                              <p className="font-body text-[15px] text-ink font-medium leading-relaxed whitespace-pre-wrap break-words">
+                              <p className="font-body text-[15px] text-ink font-medium leading-relaxed whitespace-pre-wrap break-words px-0.5 md:px-0">
                                 {m.isi}
                               </p>
                             )}
                           </div>
-                          <div className="flex items-center justify-end gap-1 text-ink-muted text-[12px] font-semibold mt-1.5 pr-1">
-                            <span className="tabular-nums font-bold">{time}</span>
+                          <div className="flex items-center justify-start md:justify-end gap-1 text-ink-muted text-[12px] font-medium md:font-semibold mt-1.5 pl-1 md:pr-1 md:pl-0">
+                            <span className="tabular-nums md:font-bold">{time}</span>
                           </div>
                         </div>
                       </div>
 
                       {m.lampiran && m.lampiran_path && (
-                        <div className="ml-10 mt-2 flex items-center gap-2.5">
+                        <div className="mt-1.5 pl-1 md:ml-10 md:mt-2 flex items-center gap-2.5">
                           <button
                             type="button"
                             onClick={() => openAttachModal(m)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-tint border border-border text-ink hover:bg-butter hover:border-ink font-body text-[13px] font-bold shadow-[0_3px_0_rgba(14,26,68,0.10)] active:translate-y-0.5 transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-status-izin-bg md:bg-surface-tint border-0 md:border md:border-border text-status-izin-text md:text-ink hover:bg-butter hover:border-ink font-body text-[13px] font-bold shadow-[0_3px_0_rgba(28,78,158,0.14)] md:shadow-[0_3px_0_rgba(14,26,68,0.10)] active:translate-y-0.5 transition-all cursor-pointer"
                           >
-                            <Paperclip className="w-4 h-4 text-sky" />
+                            <Paperclip className="w-[15px] h-[15px] md:w-4 md:h-4 text-status-izin-text md:text-sky" />
                             <span>Gunakan sebagai lampiran absen</span>
                           </button>
                         </div>
@@ -780,24 +858,24 @@ export default function ChatPage() {
                 {errorMsg}
               </div>
             )}
-            <footer className="sticky bottom-0 z-10 p-4 lg:px-8 bg-surface border-t border-border flex-shrink-0">
+            <footer className="sticky bottom-0 z-20 px-3 py-2 md:p-4 lg:px-8 bg-surface md:border-t md:border-border flex-shrink-0 shadow-[0_-4px_16px_rgba(14,26,68,0.06)] md:shadow-none pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pb-4">
               <form
                 onSubmit={handleSendText}
-                className="flex items-center gap-2 bg-surface-subtle border border-border rounded-full p-1.5 pl-2 pr-1.5 shadow-inner"
+                className="flex items-center gap-1.5 md:gap-2 bg-transparent md:bg-surface-subtle border-0 md:border md:border-border rounded-full md:p-1.5 md:pl-2 md:pr-1.5 md:shadow-inner"
               >
-                <div className="flex items-center gap-1.5 flex-shrink-0">
+                <div className="flex items-center gap-1 md:gap-1.5 flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploading}
                     title="Lampirkan file"
                     aria-label="Lampirkan file"
-                    className="w-9 h-9 rounded-full bg-surface border border-border text-ink hover:bg-butter transition-all flex items-center justify-center shadow-[0_3px_0_rgba(14,26,68,0.10)] active:translate-y-0.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-10 h-10 md:w-9 md:h-9 rounded-full bg-transparent md:bg-surface border-0 md:border md:border-border text-ink-muted md:text-ink hover:text-ink md:hover:bg-butter transition-all flex items-center justify-center md:shadow-[0_3px_0_rgba(14,26,68,0.10)] md:active:translate-y-0.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {uploading ? (
-                      <Loader2 className="w-[18px] h-[18px] animate-spin" />
+                      <Loader2 className="w-[22px] h-[22px] md:w-[18px] md:h-[18px] animate-spin" />
                     ) : (
-                      <Paperclip className="w-[18px] h-[18px]" />
+                      <Paperclip className="w-[22px] h-[22px] md:w-[18px] md:h-[18px]" />
                     )}
                   </button>
 
@@ -807,9 +885,9 @@ export default function ChatPage() {
                     disabled={uploading}
                     title="Kirim foto"
                     aria-label="Kirim foto"
-                    className="w-9 h-9 rounded-full bg-surface border border-border text-ink hover:bg-butter transition-all flex items-center justify-center shadow-[0_3px_0_rgba(14,26,68,0.10)] active:translate-y-0.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-10 h-10 md:w-9 md:h-9 rounded-full bg-transparent md:bg-surface border-0 md:border md:border-border text-ink-muted md:text-ink hover:text-ink md:hover:bg-butter transition-all flex items-center justify-center md:shadow-[0_3px_0_rgba(14,26,68,0.10)] md:active:translate-y-0.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <Camera className="w-[18px] h-[18px]" />
+                    <Camera className="w-[22px] h-[22px] md:w-[18px] md:h-[18px]" />
                   </button>
 
                   <input
@@ -836,7 +914,7 @@ export default function ChatPage() {
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder={`Tulis pesan untuk ${selectedConv.nama}...`}
-                    className="w-full h-[40px] bg-surface rounded-full border border-border px-4 py-2 text-ink placeholder:text-ink-muted font-body text-[14px] font-medium focus:outline-none focus:border-ink shadow-[0_1px_2px_rgba(14,26,68,0.05)] transition-colors"
+                    className="w-full h-11 md:h-[40px] bg-paper md:bg-surface rounded-full border-0 md:border md:border-border px-4 py-2 text-ink placeholder:text-ink-muted font-body text-[14px] md:text-[14px] font-medium focus:outline-none focus:bg-surface md:focus:border-ink shadow-inner md:shadow-[0_1px_2px_rgba(14,26,68,0.05)] transition-colors"
                   />
                 </div>
 
@@ -845,12 +923,12 @@ export default function ChatPage() {
                   disabled={sending || !text.trim()}
                   title="Kirim Pesan"
                   aria-label="Kirim pesan"
-                  className="w-10 h-10 rounded-full bg-ink text-butter flex items-center justify-center flex-shrink-0 shadow-[0_4px_0_rgba(14,26,68,0.22)] hover:bg-ink-soft active:translate-y-1 active:shadow-[0_1px_0_rgba(14,26,68,0.22)] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:active:translate-y-0"
+                  className="w-11 h-11 md:w-10 md:h-10 rounded-full bg-ink text-butter flex items-center justify-center flex-shrink-0 shadow-[0_4px_0_rgba(14,26,68,0.22)] hover:bg-ink-soft active:translate-y-0.5 md:active:translate-y-1 active:shadow-[0_2px_0_rgba(14,26,68,0.22)] md:active:shadow-[0_1px_0_rgba(14,26,68,0.22)] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:active:translate-y-0"
                 >
                   {sending ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
-                    <SendHorizontal className="w-[18px] h-[18px]" />
+                    <SendHorizontal className="w-[20px] h-[20px] md:w-[18px] md:h-[18px]" />
                   )}
                 </button>
               </form>
