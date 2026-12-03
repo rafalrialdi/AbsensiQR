@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import {
-  Send,
+  SendHorizontal,
+  Camera,
   Paperclip,
   MessageSquare,
   Loader2,
@@ -126,6 +127,8 @@ export default function ChatPage() {
   const [attachForm, setAttachForm] = useState({ shift_id: '', status: 'Izin', catatan: '' });
   const [attachError, setAttachError] = useState('');
   const [toastMsg, setToastMsg] = useState('');
+  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
   const convListRef = useRef(null);
   const msgListRef = useRef(null);
 
@@ -780,24 +783,52 @@ export default function ChatPage() {
             <footer className="sticky bottom-0 z-10 p-4 lg:px-8 bg-surface border-t border-border flex-shrink-0">
               <form
                 onSubmit={handleSendText}
-                className="flex items-center gap-3 bg-surface-subtle border border-border rounded-2xl p-1.5 pl-3 pr-2.5 shadow-inner"
+                className="flex items-center gap-2 bg-surface-subtle border border-border rounded-full p-1.5 pl-2 pr-1.5 shadow-inner"
               >
-                <label
-                  className="w-9 h-9 rounded-full bg-surface border border-border text-ink hover:bg-butter transition-all flex items-center justify-center shadow-[0_3px_0_rgba(14,26,68,0.10)] active:translate-y-0.5 cursor-pointer flex-shrink-0"
-                  title="Lampirkan File"
-                >
-                  {uploading ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  ) : (
-                    <Paperclip className="w-5 h-5" />
-                  )}
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading}
+                    title="Lampirkan file"
+                    aria-label="Lampirkan file"
+                    className="w-9 h-9 rounded-full bg-surface border border-border text-ink hover:bg-butter transition-all flex items-center justify-center shadow-[0_3px_0_rgba(14,26,68,0.10)] active:translate-y-0.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {uploading ? (
+                      <Loader2 className="w-[18px] h-[18px] animate-spin" />
+                    ) : (
+                      <Paperclip className="w-[18px] h-[18px]" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    disabled={uploading}
+                    title="Kirim foto"
+                    aria-label="Kirim foto"
+                    className="w-9 h-9 rounded-full bg-surface border border-border text-ink hover:bg-butter transition-all flex items-center justify-center shadow-[0_3px_0_rgba(14,26,68,0.10)] active:translate-y-0.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <Camera className="w-[18px] h-[18px]" />
+                  </button>
+
                   <input
+                    ref={fileInputRef}
                     type="file"
                     className="hidden"
                     disabled={uploading}
                     onChange={handleFileUpload}
                   />
-                </label>
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    disabled={uploading}
+                    onChange={handleFileUpload}
+                  />
+                </div>
 
                 <div className="flex-1 relative min-w-0">
                   <input
@@ -805,7 +836,7 @@ export default function ChatPage() {
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder={`Tulis pesan untuk ${selectedConv.nama}...`}
-                    className="w-full h-[44px] bg-surface rounded-full border border-border px-5 py-2.5 text-ink placeholder:text-ink-muted font-body text-[14px] font-medium focus:outline-none focus:border-ink shadow-[0_1px_2px_rgba(14,26,68,0.05)] transition-colors"
+                    className="w-full h-[40px] bg-surface rounded-full border border-border px-4 py-2 text-ink placeholder:text-ink-muted font-body text-[14px] font-medium focus:outline-none focus:border-ink shadow-[0_1px_2px_rgba(14,26,68,0.05)] transition-colors"
                   />
                 </div>
 
@@ -814,12 +845,12 @@ export default function ChatPage() {
                   disabled={sending || !text.trim()}
                   title="Kirim Pesan"
                   aria-label="Kirim pesan"
-                  className="w-11 h-11 rounded-full bg-ink text-butter flex items-center justify-center flex-shrink-0 shadow-[0_4px_0_rgba(14,26,68,0.22)] hover:bg-ink-soft active:translate-y-1 active:shadow-[0_1px_0_rgba(14,26,68,0.22)] transition-all ml-0.5 mr-0.5 cursor-pointer"
+                  className="w-10 h-10 rounded-full bg-ink text-butter flex items-center justify-center flex-shrink-0 shadow-[0_4px_0_rgba(14,26,68,0.22)] hover:bg-ink-soft active:translate-y-1 active:shadow-[0_1px_0_rgba(14,26,68,0.22)] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:active:translate-y-0"
                 >
                   {sending ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
-                    <Send className="w-[21px] h-[21px]" />
+                    <SendHorizontal className="w-[18px] h-[18px]" />
                   )}
                 </button>
               </form>

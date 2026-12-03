@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/ChatPage.jsx": {
-    "mtime": 1796272036.5327919,
-    "seen": 1796272052.2510295,
-    "ast_hash": "afd0ed0dd1321172e952db18e98f490a",
+    "mtime": 1796272325.3293521,
+    "seen": 1796272343.317305,
+    "ast_hash": "e8f0c361dac988048f689980fd80406b",
     "semantic_hash": ""
   },
   "frontend/src/components/AnimatedCounter.jsx": {
