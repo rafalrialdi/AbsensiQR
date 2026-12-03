@@ -378,7 +378,7 @@ export default function ChatPage() {
     <div className="w-full flex-1 min-h-0 bg-surface rounded-2xl border border-border shadow-(--shadow-card) flex flex-col md:flex-row overflow-hidden">
       {/* PANEL KIRI — DAFTAR PERCAKAPAN */}
       <section
-        className={`w-full md:w-[350px] lg:w-[360px] flex-shrink-0 flex-col bg-surface border-r border-border ${
+        className={`w-full md:w-[350px] lg:w-[360px] flex-1 min-h-0 min-w-0 md:flex-none flex-col bg-surface border-r border-border ${
           selectedConv ? 'hidden md:flex' : 'flex'
         }`}
       >
@@ -402,6 +402,7 @@ export default function ChatPage() {
 
         <div
           ref={convListRef}
+          data-lenis-prevent
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar divide-y divide-border/60"
         >
           {conversations.length === 0 ? (
@@ -588,7 +589,8 @@ export default function ChatPage() {
             {/* Area pesan */}
             <div
               ref={msgListRef}
-              className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-4 py-6 sm:px-6 lg:px-8 flex flex-col gap-6 bg-paper/40"
+              data-lenis-prevent
+              className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar px-4 py-6 sm:px-6 lg:px-8 flex flex-col gap-6 bg-paper/40"
             >
               {loadingMsgs ? (
                 <div className="flex justify-center py-8">
