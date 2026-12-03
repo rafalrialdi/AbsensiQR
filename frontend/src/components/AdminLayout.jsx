@@ -43,6 +43,7 @@ export default function AdminLayout() {
   const [isHovered, setIsHovered] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [chatConversationOpen, setChatConversationOpen] = useState(false);
   const sidebarScrollRef = useRef(null);
 
   const collapsed = !mobileOpen && !isHovered;
@@ -84,6 +85,7 @@ export default function AdminLayout() {
     const lenis = new Lenis({
       duration: 1.0,
       smoothWheel: true,
+      allowNestedScroll: 'smooth',
       prevent: (node) => Boolean(node?.closest?.('[data-lenis-prevent], [role="dialog"]')),
     });
     let rafId;
@@ -167,6 +169,14 @@ export default function AdminLayout() {
   const pageTitle = matchedPage?.title || '';
   const isChatRoute = normalizedPath === '/admin/chat';
 
+  useEffect(() => {
+    const handleConversationChange = (event) => {
+      setChatConversationOpen(Boolean(event.detail?.open));
+    };
+    window.addEventListener('chat:conversation-open', handleConversationChange);
+    return () => window.removeEventListener('chat:conversation-open', handleConversationChange);
+  }, []);
+
   const formattedToday = useMemo(() => {
     return new Intl.DateTimeFormat('id-ID', {
       weekday: 'long',
@@ -242,7 +252,11 @@ export default function AdminLayout() {
   return (
     <div
       className={`bg-paper text-ink flex flex-col ${
-        isChatRoute ? 'min-h-[100dvh] md:h-[100dvh] md:overflow-hidden' : 'min-h-screen'
+        isChatRoute
+          ? chatConversationOpen
+            ? 'h-[100dvh] overflow-hidden'
+            : 'min-h-[100dvh] md:h-[100dvh] md:overflow-hidden'
+          : 'min-h-screen'
       }`}
     >
       {/* Mobile Overlay */}
@@ -405,16 +419,21 @@ export default function AdminLayout() {
             </div>
           </header>
         ) : (
-          <header className="lg:hidden sticky top-0 z-30 bg-paper/95 backdrop-blur-md no-print">
-            <div className="h-14 px-4 sm:px-6 flex items-center">
+          <header className={`lg:hidden z-30 bg-paper/95 backdrop-blur-md no-print ${isChatRoute ? '' : 'sticky top-0'} ${isChatRoute && chatConversationOpen ? 'hidden' : ''}`}>
+            <div className={`${isChatRoute ? 'h-16' : 'h-14'} px-4 sm:px-6 flex items-center gap-3`}>
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="p-2 rounded-xl bg-surface border border-border text-ink hover:bg-surface-subtle cursor-pointer"
+                className={`${isChatRoute ? 'w-11 h-11 rounded-full' : 'p-2 rounded-xl'} bg-surface border border-border text-ink hover:bg-surface-subtle cursor-pointer flex items-center justify-center`}
                 aria-label="Buka menu"
               >
                 <Menu className="w-5 h-5" />
               </button>
+              {isChatRoute && (
+                <h1 className="font-display text-[22px] font-extrabold tracking-tight text-ink">
+                  Percakapan
+                </h1>
+              )}
             </div>
           </header>
         )}
@@ -423,14 +442,14 @@ export default function AdminLayout() {
         <main
           className={
             isChatRoute
-              ? 'flex-1 min-h-0 w-full flex flex-col px-4 sm:px-6 lg:px-8 py-4 lg:py-6'
+               ? `flex-1 min-h-0 w-full flex flex-col ${chatConversationOpen ? 'px-0 py-0 md:px-6 lg:px-8 md:py-4 lg:py-6' : 'px-0 py-0 md:px-6 lg:px-8 md:py-4 lg:py-6'}`
               : 'flex-1 w-full px-4 sm:px-6 lg:px-8 py-6'
           }
         >
           <div
             className={
               isChatRoute
-                ? 'max-w-[1440px] mx-auto w-full flex-1 min-h-0 flex flex-col'
+                ? `max-w-[1440px] mx-auto w-full flex-1 min-h-0 flex flex-col ${chatConversationOpen ? 'md:rounded-2xl md:overflow-hidden' : ''}`
                 : 'max-w-[1440px] mx-auto'
             }
           >

@@ -189,6 +189,47 @@ async function getConversationAttachments(req, res) {
 }
 
 /**
+ * GET /api/admin/conversations/:conversationId/messages/:messageId/lampiran/download
+ * Membuat signed URL BARU setiap kali dipanggil (tanpa cache) untuk mengunduh lampiran.
+ */
+async function downloadConversationAttachment(req, res) {
+  try {
+    // Signed URL bersifat sementara: jangan pernah disimpan di cache browser/proxy.
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+
+    const conversationId = Number.parseInt(req.params.conversationId, 10);
+    const messageId = Number.parseInt(req.params.messageId, 10);
+    if (!Number.isInteger(conversationId) || !Number.isInteger(messageId)) {
+      return sendError(res, 'Lampiran tidak ditemukan', 404);
+    }
+
+    const [rows] = await pool.query(
+      `SELECT lampiran, lampiran_nama
+       FROM messages
+       WHERE id = ? AND conversation_id = ? AND lampiran IS NOT NULL
+       LIMIT 1`,
+      [messageId, conversationId]
+    );
+    if (!rows.length) return sendError(res, 'Lampiran tidak ditemukan', 404);
+
+    // TTL pendek: link hanya berlaku beberapa menit setelah diklik.
+    const signedUrl = await getSignedUrl(rows[0].lampiran, 120, rows[0].lampiran_nama || true);
+    if (!signedUrl) return sendError(res, 'Gagal menyiapkan unduhan lampiran', 500);
+
+    return sendSuccess(res, 'URL unduhan lampiran berhasil dibuat', {
+      url: signedUrl,
+      nama: rows[0].lampiran_nama || null,
+      expires_in: 120,
+    });
+  } catch (error) {
+    console.error('downloadConversationAttachment error:', error);
+    return sendError(res, 'Gagal mengunduh lampiran', 500);
+  }
+}
+
+/**
  * GET /api/admin/chat/unread
  * Get total unread count across all conversations (for admin badge)
  */
@@ -212,5 +253,6 @@ module.exports = {
   getConversations,
   getConversationMessages,
   getConversationAttachments,
+  downloadConversationAttachment,
   getAdminUnreadCount,
 };

@@ -1,12 +1,13 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
   Search,
   UserPlus,
   ChevronLeft,
   ChevronRight,
   Mail,
+  Loader2,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { TableSkeleton } from '../../components/SkeletonLoader';
@@ -26,6 +27,8 @@ export default function UsersPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [search, setSearch] = useState('');
+  // Nilai pencarian yang dipakai query (debounce agar tidak fetch tiap ketikan).
+  const [querySearch, setQuerySearch] = useState('');
   const [role, setRole] = useState('all');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
@@ -40,19 +43,31 @@ export default function UsersPage() {
     }
   }, [location.state?.toast]);
 
+  // Debounce input pencarian: tabel tetap tampil, filter berjalan setelah user berhenti mengetik.
+  useEffect(() => {
+    const id = setTimeout(() => setQuerySearch(search), 250);
+    return () => clearTimeout(id);
+  }, [search]);
+
   const queryStr = useMemo(() => {
     const p = new URLSearchParams();
     p.set('page', String(page));
     p.set('limit', '10');
-    if (search.trim()) p.set('search', search.trim());
+    if (querySearch.trim()) p.set('search', querySearch.trim());
     if (role !== 'all') p.set('role', role);
     if (status !== 'all') p.set('status', status);
     return p.toString();
-  }, [page, search, role, status]);
+  }, [page, querySearch, role, status]);
 
-  const { data: usersRes, isLoading } = useQuery({
+  const {
+    data: usersRes,
+    isLoading,
+    isPlaceholderData: searchPending,
+  } = useQuery({
     queryKey: ['admin', 'users', queryStr],
     queryFn: () => api(`/admin/users?${queryStr}`),
+    // Jangan kosongkan tabel saat query pencarian baru dimuat.
+    placeholderData: keepPreviousData,
   });
 
   const users = usersRes?.data?.users || [];
@@ -74,8 +89,9 @@ export default function UsersPage() {
     selector: 'tr[data-anim-id]',
     direction: 'top',
     deps: [users],
-    resetKey: `${page}-${search}-${role}-${status}`,
-    enabled: !isLoading,
+    resetKey: `${page}-${role}-${status}`,
+    // Saat filter sedang dimuat, baris lama tetap tampil; animasi jalan setelah data baru tiba.
+    enabled: !isLoading && !searchPending,
   });
 
   return (
@@ -99,8 +115,11 @@ export default function UsersPage() {
                 setSearch(e.target.value);
               }}
               placeholder="Cari nama atau NIP/email..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-full border-2 border-border text-sm font-medium text-ink focus:outline-none focus:border-ink"
+              className="w-full pl-10 pr-10 py-2.5 rounded-full border-2 border-border text-sm font-medium text-ink focus:outline-none focus:border-ink"
             />
+            {searchPending && (
+              <Loader2 className="w-4 h-4 text-ink-muted absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin" />
+            )}
           </div>
 
           <select
@@ -141,7 +160,7 @@ export default function UsersPage() {
       </div>
 
       {/* Table */}
-      {isLoading ? (
+      {isLoading && !usersRes ? (
         <TableSkeleton />
       ) : (
         <div className="w-full bg-white rounded-2xl border border-border shadow-[0_8px_0_rgba(14,26,68,0.10)] overflow-hidden flex flex-col">

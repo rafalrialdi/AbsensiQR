@@ -86,3 +86,18 @@ server.listen(PORT, () => {
   console.log(`🔌 Socket.IO: ws://localhost:${PORT}`);
   console.log(`🏥 Health: http://localhost:${PORT}/api/health\n`);
 });
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(
+      `\n❌ Port ${PORT} sudah dipakai proses lain.` +
+        `\n   Kemungkinan ada instance backend lain yang masih berjalan.` +
+        `\n   Cek dengan: netstat -ano | findstr :${PORT}` +
+        `\n   Hentikan proses tersebut (taskkill /PID <pid> /F), lalu jalankan ulang server.\n`
+    );
+    process.exit(1);
+    return;
+  }
+  console.error('❌ Server gagal berjalan:', err);
+  process.exit(1);
+});

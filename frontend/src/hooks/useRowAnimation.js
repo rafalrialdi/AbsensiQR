@@ -6,6 +6,7 @@ import gsap from 'gsap';
  * - direction: 'left' (x: -60), 'right' (x: 60), or 'top' (y: -60)
  * - When `resetKey` changes (e.g. pagination/filter/tab), clears tracked IDs and re-animates all rows.
  * - When data updates in-place (realtime), animates ONLY newly added rows.
+ * - `ease` bisa diatur per halaman; default tetap `power3.out` agar perilaku lama tidak berubah.
  */
 export function useRowAnimation(
   containerRef,
@@ -18,6 +19,7 @@ export function useRowAnimation(
     enabled = true,
     duration = 0.6,
     stagger = 0.1,
+    ease = 'power3.out',
   } = {}
 ) {
   const animatedIdsRef = useRef(new Set());
@@ -58,7 +60,7 @@ export function useRowAnimation(
       ...toVars,
       duration,
       stagger,
-      ease: 'power3.out',
+      ease,
       clearProps: 'transform,opacity',
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

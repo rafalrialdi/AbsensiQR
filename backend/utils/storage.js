@@ -49,12 +49,12 @@ async function deleteFile(filePath) {
  * @param {number} expiresIn - Seconds (default 600)
  * @returns {Promise<string|null>}
  */
-async function getSignedUrl(filePath, expiresIn = 600) {
+async function getSignedUrl(filePath, expiresIn = 600, download = false) {
   if (!filePath) return null;
 
   const { data, error } = await supabase.storage
     .from(BUCKET)
-    .createSignedUrl(filePath, expiresIn);
+    .createSignedUrl(filePath, expiresIn, download ? { download } : undefined);
 
   if (error) {
     console.error('Supabase signed URL error:', error);
