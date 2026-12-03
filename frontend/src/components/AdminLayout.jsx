@@ -27,7 +27,6 @@ import { AnimatedHeading } from './AnimatedHeading';
 const PAGE_TITLES = [
   { path: '/admin/rekap', title: 'Rekap Absensi' },
   { path: '/admin/users', title: 'Manajemen User' },
-  { path: '/admin/chat', title: 'Chat Karyawan' },
   { path: '/admin/settings/locations', title: 'Lokasi & QR' },
   { path: '/admin/settings/shifts', title: 'Pengaturan Shift' },
   { path: '/admin/settings/holidays', title: 'Hari Libur' },
@@ -166,6 +165,7 @@ export default function AdminLayout() {
     [normalizedPath]
   );
   const pageTitle = matchedPage?.title || '';
+  const isChatRoute = normalizedPath === '/admin/chat';
 
   const formattedToday = useMemo(() => {
     return new Intl.DateTimeFormat('id-ID', {
@@ -240,7 +240,11 @@ export default function AdminLayout() {
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-paper text-ink flex flex-col">
+    <div
+      className={`bg-paper text-ink flex flex-col ${
+        isChatRoute ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+      }`}
+    >
       {/* Mobile Overlay */}
       {mobileOpen && (
         <div
@@ -370,9 +374,9 @@ export default function AdminLayout() {
 
       {/* Main Container */}
       <div
-        className={`flex-1 flex flex-col min-h-screen transition-all duration-200 ${
+        className={`flex-1 flex flex-col transition-all duration-200 ${
           collapsed ? 'lg:pl-[84px]' : 'lg:pl-[260px]'
-        }`}
+        } ${isChatRoute ? 'min-h-0 overflow-hidden' : 'min-h-screen'}`}
       >
         {/* Topbar */}
         {matchedPage ? (
@@ -416,8 +420,20 @@ export default function AdminLayout() {
         )}
 
         {/* Page Content */}
-        <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6">
-          <div className="max-w-[1440px] mx-auto">
+        <main
+          className={
+            isChatRoute
+              ? 'flex-1 min-h-0 w-full flex flex-col overflow-hidden px-4 sm:px-6 lg:px-8 py-4 lg:py-6'
+              : 'flex-1 w-full px-4 sm:px-6 lg:px-8 py-6'
+          }
+        >
+          <div
+            className={
+              isChatRoute
+                ? 'max-w-[1440px] mx-auto w-full flex-1 min-h-0 flex flex-col'
+                : 'max-w-[1440px] mx-auto'
+            }
+          >
             <ErrorBoundary resetKeys={[location.pathname]}>
               <Outlet />
             </ErrorBoundary>

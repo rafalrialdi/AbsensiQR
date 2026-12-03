@@ -375,23 +375,18 @@ export default function ChatPage() {
   if (loadingConvs) return <TableSkeleton rows={6} />;
 
   return (
-    <div className="w-full flex-1 bg-surface rounded-2xl border border-border shadow-(--shadow-card) flex flex-col md:flex-row overflow-hidden h-[calc(100dvh-118px)] lg:h-[calc(100dvh-150px)] min-h-[520px]">
+    <div className="w-full flex-1 min-h-0 bg-surface rounded-2xl border border-border shadow-(--shadow-card) flex flex-col md:flex-row overflow-hidden">
       {/* PANEL KIRI — DAFTAR PERCAKAPAN */}
       <section
         className={`w-full md:w-[350px] lg:w-[360px] flex-shrink-0 flex-col bg-surface border-r border-border ${
           selectedConv ? 'hidden md:flex' : 'flex'
         }`}
       >
-        <div className="p-5 border-b border-border/80 flex flex-col gap-3.5 bg-surface">
+        <div className="p-5 border-b border-border/80 flex flex-col gap-3.5 bg-surface flex-shrink-0">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-[20px] text-ink font-extrabold tracking-tight">
               Percakapan
             </h2>
-            {conversations.length > 0 && (
-              <span className="text-[12px] font-extrabold text-ink-muted tabular-nums px-2.5 py-0.5 rounded-full bg-surface-subtle border border-border">
-                {conversations.length}
-              </span>
-            )}
           </div>
           <div className="relative w-full">
             <Search className="w-[19px] h-[19px] absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
@@ -407,7 +402,7 @@ export default function ChatPage() {
 
         <div
           ref={convListRef}
-          className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar divide-y divide-border/60"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar divide-y divide-border/60"
         >
           {conversations.length === 0 ? (
             <div className="px-6 py-10 text-center flex flex-col items-center gap-2">
@@ -505,7 +500,7 @@ export default function ChatPage() {
 
       {/* PANEL KANAN — PERCAKAPAN AKTIF */}
       <main
-        className={`flex-1 flex-col min-w-0 bg-surface ${
+        className={`flex-1 min-w-0 min-h-0 bg-surface flex-col ${
           selectedConv ? 'flex' : 'hidden md:flex'
         }`}
       >
@@ -523,8 +518,8 @@ export default function ChatPage() {
           </div>
         ) : (
           <>
-            {/* Header percakapan aktif */}
-            <header className="min-h-[76px] flex-shrink-0 px-4 sm:px-6 lg:px-8 py-2 bg-surface border-b border-border flex items-center justify-between gap-3">
+            {/* Header percakapan aktif (sticky) */}
+            <header className="sticky top-0 z-10 min-h-[76px] flex-shrink-0 px-4 sm:px-6 lg:px-8 py-2 bg-surface border-b border-border flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                 <button
                   type="button"
@@ -780,7 +775,7 @@ export default function ChatPage() {
                 {errorMsg}
               </div>
             )}
-            <footer className="p-4 lg:px-8 bg-surface border-t border-border flex-shrink-0">
+            <footer className="sticky bottom-0 z-10 p-4 lg:px-8 bg-surface border-t border-border flex-shrink-0">
               <form
                 onSubmit={handleSendText}
                 className="flex items-center gap-3 bg-surface-subtle border border-border rounded-2xl p-1.5 pl-3 pr-2.5 shadow-inner"
