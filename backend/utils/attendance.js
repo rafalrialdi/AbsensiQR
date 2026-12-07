@@ -2,16 +2,188 @@ const pool = require('../config/database');
 const { dayjs, DEFAULT_TZ, getToday } = require('./helpers');
 
 /**
+ * Ambil zona waktu aktif dari tabel settings (default Asia/Jakarta).
+ */
+async function getZonaWaktu() {
+  try {
+    const [rows] = await pool.query(
+      "SELECT nilai FROM settings WHERE kunci = 'zona_waktu' LIMIT 1"
+    );
+    return rows[0]?.nilai || DEFAULT_TZ;
+  } catch {
+    return DEFAULT_TZ;
+  }
+}
+
+/**
  * Check if a user is "peserta absen" (participant in attendance)
- * Must be active, have tanggal_mulai and hari_kerja filled
+ * Must be active, have tanggal_mulai and non-empty hari_kerja filled
  */
 function isPesertaAbsen(user) {
+  const hariKerja = parseHariKerja(user.hari_kerja);
   return (
     user.aktif === 1 &&
     user.tanggal_mulai !== null &&
-    user.hari_kerja !== null &&
-    (Array.isArray(user.hari_kerja) ? user.hari_kerja.length > 0 : true)
+    Array.isArray(hariKerja) &&
+    hariKerja.length > 0
   );
+}
+
+/**
+ * Normalisasi nilai tanggal (Date dari mysql2 atau string) menjadi YYYY-MM-DD.
+ * Perbandingan tanggal selalu dilakukan sebagai string agar tidak bergantung timezone.
+ */
+function toDateStr(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return value.slice(0, 10);
+  return dayjs.utc(value).format('YYYY-MM-DD');
+}
+
+function parseHariKerja(hariKerja) {
+  if (Array.isArray(hariKerja)) return hariKerja;
+  if (typeof hariKerja === 'string') {
+    try {
+      const parsed = JSON.parse(hariKerja);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Context jadwal untuk banyak tanggal sekaligus.
+ * Semua data diambil lewat query besar di luar, lalu di-index di sini
+ * supaya penentuan status tidak perlu query per hari / per karyawan.
+ */
+function buildJadwalContext({ attendances = [], holidays = [], exceptions = [] } = {}) {
+  const attendanceMap = new Map();
+  for (const row of attendances) {
+    attendanceMap.set(`${row.user_id}_${toDateStr(row.tanggal)}`, row.status);
+  }
+
+  const holidaySet = new Set(holidays.map((row) => toDateStr(row.tanggal)));
+
+  const exceptionMap = new Map();
+  for (const row of exceptions) {
+    exceptionMap.set(`${row.user_id}_${toDateStr(row.tanggal)}`, row);
+  }
+
+  return { attendanceMap, holidaySet, exceptionMap };
+}
+
+/**
+ * Versi murni dari `terjadwal` — menerima context yang sudah dimuat.
+ * Priority: schedule_exceptions > holidays > users.hari_kerja
+ * Returns: { terjadwal: boolean, shiftId: number|null, reason: string }
+ */
+function jadwalUntuk(userId, tanggal, userHariKerja, shiftDefaultId, context) {
+  const date = toDateStr(tanggal);
+
+  // 1. Check schedule_exceptions
+  const exception = context.exceptionMap.get(`${userId}_${date}`);
+  if (exception) {
+    if (exception.tipe === 'masuk') {
+      return {
+        terjadwal: true,
+        shiftId: exception.shift_id || shiftDefaultId || null,
+        reason: 'exception_masuk',
+      };
+    }
+    return { terjadwal: false, shiftId: null, reason: 'exception_libur' };
+  }
+
+  // 2. Check holidays
+  if (context.holidaySet.has(date)) {
+    return { terjadwal: false, shiftId: null, reason: 'holiday' };
+  }
+
+  // 3. Check hari_kerja pattern
+  const hariKerja = parseHariKerja(userHariKerja);
+  if (!Array.isArray(hariKerja)) {
+    return { terjadwal: false, shiftId: null, reason: 'no_schedule' };
+  }
+
+  const dayOfWeek = dayjs(date).isoWeekday(); // 1=Monday...7=Sunday
+  if (hariKerja.includes(dayOfWeek)) {
+    return { terjadwal: true, shiftId: shiftDefaultId || null, reason: 'hari_kerja' };
+  }
+
+  return { terjadwal: false, shiftId: null, reason: 'not_workday' };
+}
+
+/**
+ * Versi murni dari `statusHarian` — menerima context yang sudah dimuat.
+ * Returns: { status: 'Hadir'|'Terlambat'|'Izin'|'Sakit'|'Alpha'|'Belum absen'|'Libur'|null, reason }
+ */
+function resolveStatusHarian(user, tanggal, context, today = getToday()) {
+  const date = toDateStr(tanggal);
+  const tanggalMulai = toDateStr(user.tanggal_mulai);
+  const tanggalBerhenti = toDateStr(user.tanggal_berhenti);
+
+  // Before tanggal_mulai
+  if (tanggalMulai && date < tanggalMulai) {
+    return { status: null, reason: 'before_start' };
+  }
+
+  // After tanggal_berhenti
+  if (tanggalBerhenti && date > tanggalBerhenti) {
+    return { status: null, reason: 'after_end' };
+  }
+
+  // Check if attendance record exists
+  const record = context.attendanceMap.get(`${user.id}_${date}`);
+  if (record) {
+    return { status: record, reason: 'record' };
+  }
+
+  // Check if scheduled
+  const jadwal = jadwalUntuk(user.id, date, user.hari_kerja, user.shift_default_id, context);
+
+  if (!jadwal.terjadwal) {
+    if (jadwal.reason === 'no_schedule') {
+      return { status: null, reason: 'no_schedule' };
+    }
+    return { status: 'Libur', reason: jadwal.reason };
+  }
+
+  // Scheduled but no record
+  if (date === today) {
+    return { status: 'Belum absen', reason: 'today_no_record' };
+  }
+
+  if (date < today) {
+    return { status: 'Alpha', reason: 'past_no_record' };
+  }
+
+  // Future date
+  return { status: null, reason: 'future' };
+}
+
+/**
+ * Muat data jadwal untuk satu rentang tanggal (dipakai statusHarian/terjadwal).
+ */
+async function loadJadwalContext({ userIds = null, start, end }) {
+  const userFilter = Array.isArray(userIds) && userIds.length > 0
+    ? ` AND user_id IN (${userIds.map(() => '?').join(',')})`
+    : '';
+  const userParams = Array.isArray(userIds) && userIds.length > 0 ? userIds : [];
+
+  const [attendances] = await pool.query(
+    `SELECT user_id, tanggal, status FROM attendances WHERE tanggal >= ? AND tanggal <= ?${userFilter}`,
+    [start, end, ...userParams]
+  );
+  const [holidays] = await pool.query(
+    'SELECT tanggal FROM holidays WHERE tanggal >= ? AND tanggal <= ?',
+    [start, end]
+  );
+  const [exceptions] = await pool.query(
+    `SELECT user_id, tanggal, tipe, shift_id FROM schedule_exceptions WHERE tanggal >= ? AND tanggal <= ?${userFilter}`,
+    [start, end, ...userParams]
+  );
+
+  return buildJadwalContext({ attendances, holidays, exceptions });
 }
 
 /**
@@ -20,49 +192,9 @@ function isPesertaAbsen(user) {
  * Returns: { terjadwal: boolean, shiftId: number|null, reason: string }
  */
 async function terjadwal(userId, tanggal, userHariKerja, shiftDefaultId) {
-  // 1. Check schedule_exceptions
-  const [exceptions] = await pool.query(
-    'SELECT tipe, shift_id FROM schedule_exceptions WHERE user_id = ? AND tanggal = ?',
-    [userId, tanggal]
-  );
-
-  if (exceptions.length > 0) {
-    const exc = exceptions[0];
-    if (exc.tipe === 'masuk') {
-      return {
-        terjadwal: true,
-        shiftId: exc.shift_id || shiftDefaultId,
-        reason: 'exception_masuk',
-      };
-    }
-    return { terjadwal: false, shiftId: null, reason: 'exception_libur' };
-  }
-
-  // 2. Check holidays
-  const [holidays] = await pool.query(
-    'SELECT id FROM holidays WHERE tanggal = ?',
-    [tanggal]
-  );
-
-  if (holidays.length > 0) {
-    return { terjadwal: false, shiftId: null, reason: 'holiday' };
-  }
-
-  // 3. Check hari_kerja pattern
-  const hariKerja = typeof userHariKerja === 'string'
-    ? JSON.parse(userHariKerja)
-    : userHariKerja;
-
-  if (!Array.isArray(hariKerja)) {
-    return { terjadwal: false, shiftId: null, reason: 'no_schedule' };
-  }
-
-  const dayOfWeek = dayjs(tanggal).isoWeekday(); // 1=Monday...7=Sunday
-  if (hariKerja.includes(dayOfWeek)) {
-    return { terjadwal: true, shiftId: shiftDefaultId, reason: 'hari_kerja' };
-  }
-
-  return { terjadwal: false, shiftId: null, reason: 'not_workday' };
+  const date = toDateStr(tanggal);
+  const context = await loadJadwalContext({ userIds: [userId], start: date, end: date });
+  return jadwalUntuk(userId, date, userHariKerja, shiftDefaultId, context);
 }
 
 /**
@@ -70,50 +202,10 @@ async function terjadwal(userId, tanggal, userHariKerja, shiftDefaultId) {
  * Returns: 'Hadir' | 'Terlambat' | 'Izin' | 'Sakit' | 'Alpha' | 'Belum absen' | 'Libur' | null
  */
 async function statusHarian(user, tanggal, tz = DEFAULT_TZ) {
+  const date = toDateStr(tanggal);
   const today = getToday(tz);
-
-  // Before tanggal_mulai
-  if (user.tanggal_mulai && tanggal < user.tanggal_mulai) {
-    return { status: null, reason: 'before_start' };
-  }
-
-  // After tanggal_berhenti
-  if (user.tanggal_berhenti && tanggal > user.tanggal_berhenti) {
-    return { status: null, reason: 'after_end' };
-  }
-
-  // Check if attendance record exists
-  const [records] = await pool.query(
-    'SELECT status FROM attendances WHERE user_id = ? AND tanggal = ?',
-    [user.id, tanggal]
-  );
-
-  if (records.length > 0) {
-    return { status: records[0].status, reason: 'record' };
-  }
-
-  // Check if scheduled
-  const hariKerja = typeof user.hari_kerja === 'string'
-    ? JSON.parse(user.hari_kerja)
-    : user.hari_kerja;
-
-  const jadwal = await terjadwal(user.id, tanggal, hariKerja, user.shift_default_id);
-
-  if (!jadwal.terjadwal) {
-    return { status: 'Libur', reason: jadwal.reason };
-  }
-
-  // Scheduled but no record
-  if (tanggal === today) {
-    return { status: 'Belum absen', reason: 'today_no_record' };
-  }
-
-  if (tanggal < today) {
-    return { status: 'Alpha', reason: 'past_no_record' };
-  }
-
-  // Future date
-  return { status: null, reason: 'future' };
+  const context = await loadJadwalContext({ userIds: [user.id], start: date, end: date });
+  return resolveStatusHarian(user, date, context, today);
 }
 
 /**
@@ -168,9 +260,17 @@ function hitungStatus(waktuScan, jamMasuk, toleransiMenit) {
 }
 
 module.exports = {
+  getZonaWaktu,
   isPesertaAbsen,
   terjadwal,
   statusHarian,
   sesiTerbuka,
   hitungStatus,
+  // Versi murni + helper context, dipakai endpoint grafik dashboard
+  toDateStr,
+  parseHariKerja,
+  buildJadwalContext,
+  jadwalUntuk,
+  resolveStatusHarian,
+  loadJadwalContext,
 };

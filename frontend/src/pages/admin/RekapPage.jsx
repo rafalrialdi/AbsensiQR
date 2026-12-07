@@ -16,6 +16,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { api, downloadFile } from '../../lib/api';
+import { formatClock, fromDateKey } from '../../lib/format';
 import { StatusBadge } from '../../components/StatusBadge';
 import { TableSkeleton } from '../../components/SkeletonLoader';
 import { AnimatedCounter } from '../../components/AnimatedCounter';
@@ -51,7 +52,7 @@ function getAvatarTone(id) {
 
 function formatTanggalIndo(val) {
   if (!val) return '-';
-  const d = new Date(val);
+  const d = fromDateKey(val) || new Date(val);
   if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
@@ -62,13 +63,7 @@ function formatTanggalIndo(val) {
 
 function formatWaktu(val) {
   if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleTimeString('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  return formatClock(val) || '-';
 }
 
 function formatJarak(val) {
@@ -158,6 +153,9 @@ export default function RekapPage() {
       setSelectedRow(null);
       showToast('Status absensi berhasil diperbarui');
     },
+    onError: (err) => {
+      showToast(err?.message || 'Gagal memperbarui status absensi');
+    },
   });
 
   const handleExport = useCallback(
@@ -197,6 +195,8 @@ export default function RekapPage() {
   const ringkasanKet = ringkasanRes?.data?.keterangan;
   const usersList = usersRes?.data?.users || [];
   const shiftsList = shiftsRes?.data?.shifts || [];
+
+  const hasExportableRows = tab === 'detail' ? detailData.length > 0 : ringkasanData.length > 0;
 
   useRowAnimation(detailBodyRef, {
     selector: 'tr[data-anim-id]',
@@ -248,7 +248,7 @@ export default function RekapPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            disabled={Boolean(exporting)}
+            disabled={Boolean(exporting) || !hasExportableRows}
             onClick={() => handleExport('csv')}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-surface border-2 border-border text-sm font-bold text-ink hover:bg-surface-subtle shadow-(--shadow-btn-subtle) cursor-pointer"
           >
@@ -261,7 +261,7 @@ export default function RekapPage() {
           </button>
           <button
             type="button"
-            disabled={Boolean(exporting)}
+            disabled={Boolean(exporting) || !hasExportableRows}
             onClick={() => handleExport('xlsx')}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-butter text-ink text-sm font-extrabold shadow-(--shadow-btn) hover:opacity-90 cursor-pointer"
           >
@@ -422,7 +422,7 @@ export default function RekapPage() {
               </h2>
             </div>
 
-            <div className="overflow-x-auto -mx-6 px-6">
+            <div className="relative overflow-x-auto overscroll-x-contain -mx-6 px-6">
               <table className="w-full text-left border-collapse min-w-[860px]">
                 <thead>
                   <tr className="bg-surface-subtle text-ink-muted text-xs font-extrabold uppercase tracking-wider">
@@ -433,9 +433,7 @@ export default function RekapPage() {
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Jarak</th>
                     <th className="py-3 px-4">Sumber</th>
-                    <th className="py-3 px-4 text-center rounded-r-xl">
-                      <span className="sr-only">Aksi</span>
-                    </th>
+                    <th scope="col" aria-label="Aksi" className="py-3 px-4 text-center rounded-r-xl" />
                   </tr>
                 </thead>
                 <tbody ref={detailBodyRef} className="divide-y divide-surface-subtle">
@@ -826,6 +824,16 @@ export default function RekapPage() {
                     {formatJarak(selectedRow.accuracy)}
                   </span>
                 </div>
+                {selectedRow.sumber === 'manual' && selectedRow.dibuat_oleh_nama && (
+                  <div className="bg-surface-subtle/70 p-3 rounded-xl col-span-2">
+                    <span className="uppercase text-ink-muted tracking-wider text-[10px] font-extrabold block mb-1">
+                      DICATAT OLEH ADMIN
+                    </span>
+                    <span className="text-[13px] text-ink font-bold">
+                      {selectedRow.dibuat_oleh_nama}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="bg-surface-subtle/70 p-3.5 rounded-xl flex flex-col gap-1.5">

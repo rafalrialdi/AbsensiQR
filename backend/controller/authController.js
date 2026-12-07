@@ -52,16 +52,12 @@ const login = async (req, res) => {
       role: user.role,
       foto_profil: user.foto_profil,
       aktif: user.aktif,
+      wajib_ganti_password: Boolean(user.wajib_ganti_password),
       nik: user.nik,
       jabatan: user.jabatan,
       departemen: user.departemen,
       penempatan: user.penempatan,
     };
-
-    // Include wajib_ganti_password flag if true
-    if (user.wajib_ganti_password) {
-      userData.wajib_ganti_password = true;
-    }
 
     await logAudit(user.id, 'LOGIN', 'users', user.id, null, null);
 
@@ -85,6 +81,11 @@ const logout = async (req, res) => {
       'UPDATE users SET token_version = token_version + 1 WHERE id = ?',
       [userId]
     );
+
+    const io = req.app.get('io');
+    if (io) {
+      io.in(`user:${userId}`).disconnectSockets(true);
+    }
 
     await logAudit(userId, 'LOGOUT', 'users', userId, null, null);
 
@@ -136,7 +137,7 @@ const getMe = async (req, res) => {
       role: user.role,
       foto_profil: user.foto_profil,
       aktif: user.aktif,
-      wajib_ganti_password: user.wajib_ganti_password,
+      wajib_ganti_password: Boolean(user.wajib_ganti_password),
       tanggal_mulai: user.tanggal_mulai,
       tanggal_berhenti: user.tanggal_berhenti,
       hari_kerja: user.hari_kerja,

@@ -1,6 +1,7 @@
 const pool = require('../../config/database');
 const { sendSuccess, sendError } = require('../../utils/response');
 const { logAudit } = require('../../utils/audit');
+const { toDateStr } = require('../../utils/attendance');
 
 /**
  * GET /api/admin/users/:id/exceptions
@@ -79,6 +80,14 @@ const createException = async (req, res) => {
       return sendError(res, 'Exception sudah ada pada tanggal tersebut', 409);
     }
 
+    // Verify shift_id exists if provided
+    if (shift_id) {
+      const [shifts] = await pool.query('SELECT id FROM shifts WHERE id = ? LIMIT 1', [shift_id]);
+      if (shifts.length === 0) {
+        return sendError(res, 'Shift tidak ditemukan', 400);
+      }
+    }
+
     const [result] = await pool.query(
       `INSERT INTO schedule_exceptions (user_id, tanggal, tipe, shift_id, catatan)
        VALUES (?, ?, ?, ?, ?)`,
@@ -153,6 +162,17 @@ const swapSchedule = async (req, res) => {
     const userId = req.params.id;
     const { tanggal_libur, tanggal_masuk, shift_id, catatan } = req.body;
 
+    if (tanggal_libur === tanggal_masuk) {
+      return sendError(res, 'Tanggal libur dan tanggal masuk tidak boleh sama', 422);
+    }
+
+    if (shift_id) {
+      const [shifts] = await pool.query('SELECT id FROM shifts WHERE id = ? LIMIT 1', [shift_id]);
+      if (shifts.length === 0) {
+        return sendError(res, 'Shift tidak ditemukan', 400);
+      }
+    }
+
     // Verify user exists
     const [users] = await pool.query(
       'SELECT id, nama FROM users WHERE id = ?',
@@ -170,7 +190,7 @@ const swapSchedule = async (req, res) => {
     );
 
     if (attendances.length > 0) {
-      const tanggalList = attendances.map((a) => a.tanggal).join(', ');
+      const tanggalList = attendances.map((a) => toDateStr(a.tanggal)).join(', ');
       return sendError(
         res,
         `Tidak dapat swap: sudah ada data absensi pada tanggal ${tanggalList}`,
@@ -185,7 +205,7 @@ const swapSchedule = async (req, res) => {
     );
 
     if (existingExc.length > 0) {
-      const tanggalList = existingExc.map((e) => e.tanggal).join(', ');
+      const tanggalList = existingExc.map((e) => toDateStr(e.tanggal)).join(', ');
       return sendError(
         res,
         `Sudah ada exception pada tanggal ${tanggalList}. Hapus terlebih dahulu.`,

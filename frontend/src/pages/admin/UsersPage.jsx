@@ -89,7 +89,7 @@ export default function UsersPage() {
     selector: 'tr[data-anim-id]',
     direction: 'top',
     deps: [users],
-    resetKey: `${page}-${role}-${status}`,
+    resetKey: `${page}-${role}-${status}-${querySearch}`,
     // Saat filter sedang dimuat, baris lama tetap tampil; animasi jalan setelah data baru tiba.
     enabled: !isLoading && !searchPending,
   });
@@ -144,8 +144,8 @@ export default function UsersPage() {
             className="px-4 py-2.5 rounded-full border-2 border-border text-sm font-bold text-ink focus:outline-none focus:border-ink min-w-[170px]"
           >
             <option value="all">Semua Status</option>
-            <option value="aktif">Aktif</option>
-            <option value="nonaktif">Nonaktif</option>
+            <option value="active">Aktif</option>
+            <option value="inactive">Nonaktif</option>
           </select>
         </div>
 

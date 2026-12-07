@@ -4,10 +4,14 @@ const http = require('http');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const multer = require('multer');
+const authenticate = require('./middleware/authenticate');
+const adminOnly = require('./middleware/adminOnly');
 const { generalLimiter } = require('./middleware/rateLimiter');
 const { setupSocket } = require('./sockets');
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // Setup Socket.IO
@@ -33,7 +37,8 @@ app.use('/api/me', require('./routes/profileRoutes'));
 app.use('/api/attendance', require('./routes/attendanceRoutes'));
 app.use('/api/chat', require('./routes/chatRoutes'));
 
-// Admin routes
+// Admin routes (authenticate + adminOnly dijalankan sekali di level prefix)
+app.use('/api/admin', authenticate, adminOnly);
 app.use('/api/admin/users', require('./routes/admin/userRoutes'));
 app.use('/api/admin/users', require('./routes/admin/exceptionRoutes'));
 app.use('/api/admin/shifts', require('./routes/admin/shiftRoutes'));
@@ -61,14 +66,28 @@ app.use((err, req, res, next) => {
   console.error('Unhandled error:', err);
 
   // Multer errors
-  if (err.code === 'LIMIT_FILE_SIZE') {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Ukuran file melebihi batas yang diizinkan',
+      });
+    }
     return res.status(400).json({
       status: 'error',
-      message: 'Ukuran file melebihi batas yang diizinkan',
+      message: 'Gagal memproses file unggahan',
     });
   }
 
-  if (err.message && err.message.includes('Hanya file')) {
+  // Invalid JSON body
+  if (err.type === 'entity.parse.failed' || err.status === 400) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Format permintaan tidak valid',
+    });
+  }
+
+  if (err.statusCode === 400 || (err.message && (err.message.includes('Hanya file') || err.message.includes('Jenis file tidak diizinkan')))) {
     return res.status(400).json({ status: 'error', message: err.message });
   }
 

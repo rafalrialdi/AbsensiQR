@@ -8,12 +8,7 @@ const {
   deleteException,
   swapSchedule,
 } = require('../../controller/admin/exceptionController');
-const authenticate = require('../../middleware/authenticate');
-const adminOnly = require('../../middleware/adminOnly');
 const { validate } = require('../../middleware/validate');
-
-// All routes require authentication + admin
-router.use(authenticate, adminOnly);
 
 // GET /api/admin/users/:id/exceptions
 router.get('/:id/exceptions', listExceptions);

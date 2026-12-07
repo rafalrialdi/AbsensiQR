@@ -2,9 +2,23 @@ const sharp = require('sharp');
 const pool = require('../config/database');
 const { sendSuccess, sendError } = require('../utils/response');
 const { dayjs, getToday, getNow, haversineDistance } = require('../utils/helpers');
-const { isPesertaAbsen, terjadwal, statusHarian, sesiTerbuka, hitungStatus } = require('../utils/attendance');
-const { uploadFile, getSignedUrl } = require('../utils/storage');
+const {
+  getZonaWaktu,
+  isPesertaAbsen,
+  terjadwal,
+  statusHarian,
+  sesiTerbuka,
+  hitungStatus,
+  toDateStr,
+  parseHariKerja,
+  loadJadwalContext,
+  resolveStatusHarian,
+} = require('../utils/attendance');
+const { uploadFile, deleteFile, getSignedUrl } = require('../utils/storage');
 const { validateImageFile } = require('../utils/fileValidation');
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const BULAN_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
  * GET /api/attendance/day?tanggal=YYYY-MM-DD
@@ -13,9 +27,14 @@ const { validateImageFile } = require('../utils/fileValidation');
 const getDay = async (req, res) => {
   try {
     const user = req.user;
-    const tanggal = req.query.tanggal || getToday();
+    const tz = await getZonaWaktu();
+    const today = getToday(tz);
+    const tanggal = req.query.tanggal || today;
 
-    // Build user object for statusHarian
+    if (!DATE_RE.test(tanggal) || !dayjs(tanggal).isValid()) {
+      return sendError(res, 'Format tanggal tidak valid (YYYY-MM-DD)', 400);
+    }
+
     const userObj = {
       id: user.id,
       aktif: user.aktif,
@@ -25,7 +44,7 @@ const getDay = async (req, res) => {
       shift_default_id: user.shift_default_id,
     };
 
-    const status = await statusHarian(userObj, tanggal);
+    const status = await statusHarian(userObj, tanggal, tz);
 
     // Fetch full attendance record if exists
     let record = null;
@@ -43,23 +62,23 @@ const getDay = async (req, res) => {
     if (records.length > 0) {
       record = records[0];
 
-      // Generate signed URL for foto_lokasi
       if (record.foto_lokasi) {
         record.foto_lokasi_url = await getSignedUrl(record.foto_lokasi);
       }
 
-      // Generate signed URL for lampiran
       if (record.lampiran) {
         record.lampiran_url = await getSignedUrl(record.lampiran);
       }
     }
 
-    // Determine shift info
+    // Determine shift info (respect schedule_exceptions shift override if any)
+    const jadwalDay = await terjadwal(user.id, tanggal, user.hari_kerja, user.shift_default_id);
+    const effectiveShiftId = jadwalDay.shiftId || user.shift_default_id;
     let shift = null;
-    if (user.shift_default_id) {
+    if (effectiveShiftId) {
       const [shifts] = await pool.query(
         'SELECT id, nama, jam_masuk, jam_pulang, toleransi_menit FROM shifts WHERE id = ?',
-        [user.shift_default_id]
+        [effectiveShiftId]
       );
       if (shifts.length > 0) {
         shift = shifts[0];
@@ -68,8 +87,7 @@ const getDay = async (req, res) => {
 
     // Check session status for today
     let sessionInfo = null;
-    if (tanggal === getToday()) {
-      // Get all active locations to find open sessions
+    if (tanggal === today) {
       const [locations] = await pool.query(
         'SELECT id, nama FROM locations WHERE aktif = 1'
       );
@@ -90,21 +108,24 @@ const getDay = async (req, res) => {
     }
 
     // Determine frontend condition
-    let condition = 'libur'; // default
-    const today = getToday();
+    let condition = 'libur';
 
-    if (status.status === 'Libur') {
+    if (record) {
+      condition = 'card';
+    } else if (status.reason === 'no_schedule') {
+      condition = 'no_schedule';
+    } else if (status.status === 'Libur') {
       condition = 'libur';
     } else if (status.status === 'Alpha') {
       condition = 'alpha';
     } else if (status.status === 'Belum absen') {
       condition = 'form';
-    } else if (record) {
-      condition = 'card';
     } else if (status.status === null && status.reason === 'future') {
       condition = 'future';
     } else if (status.status === null && status.reason === 'before_start') {
       condition = 'before_start';
+    } else if (status.status === null && status.reason === 'after_end') {
+      condition = 'after_end';
     }
 
     return sendSuccess(res, 'Status harian berhasil diambil', {
@@ -129,32 +150,30 @@ const getDay = async (req, res) => {
 const getMonth = async (req, res) => {
   try {
     const user = req.user;
-    const bulan = req.query.bulan || dayjs().format('YYYY-MM');
+    const tz = await getZonaWaktu();
+    const today = getToday(tz);
+    const bulan = req.query.bulan || today.slice(0, 7);
 
-    // Parse month start and end
-    const monthStart = dayjs(bulan + '-01');
-    if (!monthStart.isValid()) {
+    if (!BULAN_RE.test(bulan)) {
       return sendError(res, 'Format bulan tidak valid (YYYY-MM)', 400);
     }
 
+    const monthStart = dayjs(`${bulan}-01`);
     const daysInMonth = monthStart.daysInMonth();
     const monthEnd = monthStart.endOf('month').format('YYYY-MM-DD');
     const startDate = monthStart.format('YYYY-MM-DD');
 
-    // Fetch all attendance records for the month in one query
     const [records] = await pool.query(
-      'SELECT tanggal, status FROM attendances WHERE user_id = ? AND tanggal >= ? AND tanggal <= ?',
+      'SELECT tanggal, status, waktu_scan, sumber FROM attendances WHERE user_id = ? AND tanggal >= ? AND tanggal <= ?',
       [user.id, startDate, monthEnd]
     );
 
-    // Index records by tanggal
     const recordMap = {};
     records.forEach((r) => {
-      const tgl = dayjs(r.tanggal).format('YYYY-MM-DD');
-      recordMap[tgl] = r.status;
+      const tgl = toDateStr(r.tanggal);
+      recordMap[tgl] = r;
     });
 
-    // Build user object for statusHarian
     const userObj = {
       id: user.id,
       aktif: user.aktif,
@@ -164,13 +183,21 @@ const getMonth = async (req, res) => {
       shift_default_id: user.shift_default_id,
     };
 
+    const context = await loadJadwalContext({
+      userIds: [user.id],
+      start: startDate,
+      end: monthEnd,
+    });
+
     const days = [];
     for (let d = 1; d <= daysInMonth; d++) {
       const tanggal = monthStart.date(d).format('YYYY-MM-DD');
-      const result = await statusHarian(userObj, tanggal);
+      const result = resolveStatusHarian(userObj, tanggal, context, today);
+      const rec = recordMap[tanggal];
       days.push({
         tanggal,
         status: result.status,
+        ...(rec ? { waktu_scan: rec.waktu_scan, sumber: rec.sumber } : {}),
       });
     }
 
@@ -185,16 +212,37 @@ const getMonth = async (req, res) => {
 };
 
 /**
+ * GET /api/attendance/shifts
+ * Daftar shift aktif untuk dropdown form absen (user & admin yang ikut absen).
+ */
+const getActiveShifts = async (req, res) => {
+  try {
+    const [shifts] = await pool.query(
+      `SELECT id, nama, jam_masuk, jam_pulang, toleransi_menit
+       FROM shifts
+       WHERE aktif = 1
+       ORDER BY nama ASC`
+    );
+
+    return sendSuccess(res, 'Daftar shift berhasil diambil', { shifts });
+  } catch (error) {
+    console.error('Get active shifts error:', error);
+    return sendError(res, 'Gagal memuat daftar shift', 500);
+  }
+};
+
+/**
  * POST /api/attendance
  * Submit attendance (multipart: foto + fields)
  */
 const submitAttendance = async (req, res) => {
+  let uploadedPath = null;
   try {
     const user = req.user;
     const { kode_qr, shift_id, latitude, longitude, accuracy } = req.body;
     const foto = req.file;
-    const tanggal = getToday();
-    const now = getNow();
+    const tz = await getZonaWaktu();
+    const now = getNow(tz);
 
     // 1. User is active and has schedule (peserta absen)
     const userObj = {
@@ -210,12 +258,15 @@ const submitAttendance = async (req, res) => {
       return sendError(res, 'Anda tidak terdaftar sebagai peserta absensi', 403);
     }
 
-    // 2. Date = today (server determines, already set)
+    // 2. Validate kode_qr presence & match active location
+    const kodeQrClean = typeof kode_qr === 'string' ? kode_qr.trim() : '';
+    if (!kodeQrClean) {
+      return sendError(res, 'Kode QR wajib diisi', 400);
+    }
 
-    // 3. kode_qr matches an active location
     const [locations] = await pool.query(
       'SELECT id, nama, latitude, longitude, radius_meter FROM locations WHERE kode_qr = ? AND aktif = 1',
-      [kode_qr]
+      [kodeQrClean]
     );
 
     if (locations.length === 0) {
@@ -224,34 +275,38 @@ const submitAttendance = async (req, res) => {
 
     const lokasi = locations[0];
 
-    // 4. Session is open for that location
+    // 3. Session is open for that location
     const sesi = await sesiTerbuka(lokasi.id);
     if (!sesi.terbuka) {
       return sendError(res, 'Sesi absensi belum dibuka atau sudah berakhir untuk lokasi ini', 400);
     }
 
-    // 5. User is scheduled today
-    const hariKerja = typeof user.hari_kerja === 'string'
-      ? JSON.parse(user.hari_kerja)
-      : user.hari_kerja;
+    // 4. Validate GPS inputs before anything else (prevent NaN bypass)
+    const userLat = Number(latitude);
+    const userLon = Number(longitude);
+    const userAccuracy = Number(accuracy);
 
-    const jadwal = await terjadwal(user.id, tanggal, hariKerja, user.shift_default_id);
-    if (!jadwal.terjadwal) {
-      return sendError(res, 'Anda tidak dijadwalkan untuk absen hari ini', 400);
+    if (
+      !Number.isFinite(userLat) || userLat < -90 || userLat > 90 ||
+      !Number.isFinite(userLon) || userLon < -180 || userLon > 180 ||
+      !Number.isFinite(userAccuracy) || userAccuracy < 0
+    ) {
+      return sendError(res, 'Koordinat atau akurasi GPS tidak valid. Aktifkan GPS lalu coba lagi.', 400);
     }
 
-    // 6. GPS validation
-    // Get max accuracy setting
-    const [accuracySettings] = await pool.query(
-      "SELECT nilai FROM settings WHERE kunci = 'gps_accuracy_max_m'"
+    // Read settings for GPS max accuracy & max photo size
+    const [settingRows] = await pool.query(
+      "SELECT kunci, nilai FROM settings WHERE kunci IN ('gps_accuracy_max_m', 'foto_maks_mb')"
     );
-    const maxAccuracy = accuracySettings.length > 0
-      ? parseFloat(accuracySettings[0].nilai)
-      : 100;
+    const settingMap = {};
+    settingRows.forEach((row) => { settingMap[row.kunci] = row.nilai; });
 
-    const userLat = parseFloat(latitude);
-    const userLon = parseFloat(longitude);
-    const userAccuracy = parseFloat(accuracy);
+    const maxAccuracy = Number.isFinite(parseFloat(settingMap.gps_accuracy_max_m))
+      ? parseFloat(settingMap.gps_accuracy_max_m)
+      : 100;
+    const maxFotoMb = Number.isFinite(parseFloat(settingMap.foto_maks_mb))
+      ? parseFloat(settingMap.foto_maks_mb)
+      : 5;
 
     if (userAccuracy > maxAccuracy) {
       return sendError(
@@ -261,7 +316,7 @@ const submitAttendance = async (req, res) => {
       );
     }
 
-    const jarak = haversineDistance(userLat, userLon, lokasi.latitude, lokasi.longitude);
+    const jarak = haversineDistance(userLat, userLon, Number(lokasi.latitude), Number(lokasi.longitude));
     const jarakBulat = Math.round(jarak);
 
     if (jarak > lokasi.radius_meter) {
@@ -272,7 +327,65 @@ const submitAttendance = async (req, res) => {
       );
     }
 
-    // 7. No existing record today
+    // 5. Resolve shift and effective attendance date (handle night shift across midnight per PRD 5.6)
+    const hariKerja = parseHariKerja(user.hari_kerja) || [];
+    let tanggal = now.format('YYYY-MM-DD');
+
+    const requestedShiftId = shift_id ? parseInt(shift_id, 10) : null;
+    if (shift_id && (!Number.isInteger(requestedShiftId) || requestedShiftId < 1)) {
+      return sendError(res, 'Shift yang dipilih tidak valid', 400);
+    }
+
+    let shiftRow = null;
+    if (requestedShiftId) {
+      const [shifts] = await pool.query(
+        'SELECT id, nama, jam_masuk, jam_pulang, toleransi_menit FROM shifts WHERE id = ? AND aktif = 1',
+        [requestedShiftId]
+      );
+      if (shifts.length === 0) {
+        return sendError(res, 'Shift tidak ditemukan atau sudah dinonaktifkan', 400);
+      }
+      shiftRow = shifts[0];
+
+      // Night shift: if shift starts >= 20:00 and scan happens after midnight before noon, attribute to previous day
+      const [jamMasukHour] = String(shiftRow.jam_masuk).split(':').map(Number);
+      if (jamMasukHour >= 20 && now.hour() < 12) {
+        tanggal = now.subtract(1, 'day').format('YYYY-MM-DD');
+      }
+    }
+
+    // Check employment period bounds (tanggal_mulai / tanggal_berhenti)
+    const mulaiStr = toDateStr(user.tanggal_mulai);
+    const berhentiStr = toDateStr(user.tanggal_berhenti);
+    if (mulaiStr && tanggal < mulaiStr) {
+      return sendError(res, 'Anda belum memasuki masa kerja untuk absensi hari ini', 400);
+    }
+    if (berhentiStr && tanggal > berhentiStr) {
+      return sendError(res, 'Masa kerja Anda telah berakhir', 400);
+    }
+
+    // 6. Check user is scheduled on effective tanggal
+    const jadwal = await terjadwal(user.id, tanggal, hariKerja, user.shift_default_id);
+    if (!jadwal.terjadwal) {
+      return sendError(res, 'Anda tidak dijadwalkan untuk absen hari ini', 400);
+    }
+
+    if (!shiftRow) {
+      const fallbackShiftId = jadwal.shiftId || user.shift_default_id;
+      if (!fallbackShiftId) {
+        return sendError(res, 'Shift kerja wajib dipilih', 400);
+      }
+      const [shifts] = await pool.query(
+        'SELECT id, nama, jam_masuk, jam_pulang, toleransi_menit FROM shifts WHERE id = ? AND aktif = 1',
+        [fallbackShiftId]
+      );
+      if (shifts.length === 0) {
+        return sendError(res, 'Shift tidak ditemukan atau sudah dinonaktifkan', 400);
+      }
+      shiftRow = shifts[0];
+    }
+
+    // 7. No existing record on effective tanggal
     const [existingRecords] = await pool.query(
       'SELECT id FROM attendances WHERE user_id = ? AND tanggal = ?',
       [user.id, tanggal]
@@ -282,72 +395,69 @@ const submitAttendance = async (req, res) => {
       return sendError(res, 'Anda sudah melakukan absensi hari ini', 409);
     }
 
-    // 8. Process & upload photo
+    // 8. Validate, process & upload photo
     if (!foto) {
       return sendError(res, 'Foto wajib diupload', 400);
     }
 
-    // Validate image
-    const imageValidation = await validateImageFile(foto.buffer, foto.mimetype);
+    const imageValidation = await validateImageFile(foto.buffer, foto.mimetype, maxFotoMb);
     if (!imageValidation.valid) {
       return sendError(res, imageValidation.message, 400);
     }
 
-    // Process with sharp: resize max 1200px wide, strip EXIF
     const processedBuffer = await sharp(foto.buffer)
+      .rotate()
       .resize(1200, null, {
         fit: 'inside',
         withoutEnlargement: true,
       })
-      .rotate() // auto-rotate based on EXIF then strip
       .jpeg({ quality: 85 })
       .toBuffer();
 
-    // Upload to Supabase
     const year = now.format('YYYY');
     const month = now.format('MM');
     const folder = `foto-absen/${year}/${month}`;
-    const uploadResult = await uploadFile(processedBuffer, folder, foto.originalname, 'image/jpeg');
+    const uploadResult = await uploadFile(processedBuffer, folder, 'foto.jpg', 'image/jpeg');
 
     if (uploadResult.error) {
       return sendError(res, 'Gagal mengupload foto', 500);
     }
+    uploadedPath = uploadResult.path;
 
-    // Compute status (Hadir/Terlambat)
-    const shiftId = shift_id || jadwal.shiftId;
-
-    // Fetch shift for time comparison
-    const [shifts] = await pool.query(
-      'SELECT jam_masuk, toleransi_menit FROM shifts WHERE id = ?',
-      [shiftId]
+    // 9. Compute status (Hadir/Terlambat) in local timezone, store waktu_scan in UTC
+    const status = hitungStatus(
+      now.format('YYYY-MM-DD HH:mm:ss'),
+      shiftRow.jam_masuk,
+      shiftRow.toleransi_menit
     );
 
-    let status = 'Hadir';
-    if (shifts.length > 0) {
-      status = hitungStatus(
-        now.format('YYYY-MM-DD HH:mm:ss'),
-        shifts[0].jam_masuk,
-        shifts[0].toleransi_menit
+    const waktuScanUtc = now.utc().format('YYYY-MM-DD HH:mm:ss');
+    let result;
+    try {
+      [result] = await pool.query(
+        `INSERT INTO attendances
+         (user_id, tanggal, shift_id, lokasi_id, waktu_scan, status, foto_lokasi,
+          latitude, longitude, accuracy, jarak_meter, sumber, dibuat_oleh)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scan', NULL)`,
+        [
+          user.id, tanggal, shiftRow.id, lokasi.id, waktuScanUtc, status,
+          uploadedPath, userLat, userLon, userAccuracy, jarakBulat,
+        ]
       );
+    } catch (insertErr) {
+      if (uploadedPath) {
+        await deleteFile(uploadedPath);
+        uploadedPath = null;
+      }
+      if (insertErr.code === 'ER_DUP_ENTRY') {
+        return sendError(res, 'Anda sudah melakukan absensi hari ini', 409);
+      }
+      throw insertErr;
     }
 
-    // Save record
-    const waktuScan = now.format('YYYY-MM-DD HH:mm:ss');
-    const [result] = await pool.query(
-      `INSERT INTO attendances
-       (user_id, tanggal, shift_id, lokasi_id, waktu_scan, status, foto_lokasi,
-        latitude, longitude, accuracy, jarak_meter, sumber, dibuat_oleh)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scan', ?)`,
-      [
-        user.id, tanggal, shiftId, lokasi.id, waktuScan, status,
-        uploadResult.path, userLat, userLon, userAccuracy, jarakBulat,
-        user.id,
-      ]
-    );
-
-    // Fetch created record
     const [createdRecord] = await pool.query(
-      `SELECT a.*, s.nama AS shift_nama, l.nama AS lokasi_nama
+      `SELECT a.*, s.nama AS shift_nama, s.jam_masuk, s.jam_pulang, s.toleransi_menit,
+              l.nama AS lokasi_nama
        FROM attendances a
        LEFT JOIN shifts s ON a.shift_id = s.id
        LEFT JOIN locations l ON a.lokasi_id = l.id
@@ -360,8 +470,26 @@ const submitAttendance = async (req, res) => {
       record.foto_lokasi_url = await getSignedUrl(record.foto_lokasi);
     }
 
+    // Broadcast realtime attendance update to admins (PRD 5.7 & 7.2)
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admins').emit('attendance:new', {
+        id: record.id,
+        user_id: user.id,
+        nama: user.nama,
+        tanggal,
+        shift_nama: record.shift_nama,
+        waktu_scan: record.waktu_scan,
+        status: record.status,
+        sumber: 'scan',
+      });
+    }
+
     return sendSuccess(res, 'Absensi berhasil dicatat', { record }, 201);
   } catch (error) {
+    if (uploadedPath) {
+      await deleteFile(uploadedPath).catch(() => {});
+    }
     console.error('Submit attendance error:', error);
     return sendError(res, 'Terjadi kesalahan pada server', 500);
   }
@@ -370,5 +498,6 @@ const submitAttendance = async (req, res) => {
 module.exports = {
   getDay,
   getMonth,
+  getActiveShifts,
   submitAttendance,
 };

@@ -6,6 +6,8 @@
  */
 const sharp = require('sharp');
 const { io } = require('socket.io-client');
+const pool = require('../config/database');
+const { getToday } = require('../utils/helpers');
 
 const BASE_URL = 'http://localhost:3200/api';
 const SOCKET_URL = 'http://localhost:3200';
@@ -86,6 +88,20 @@ async function run() {
   const locRes = await req('GET', '/admin/locations', null, adminToken);
   const loc = locRes.data.data.locations[0];
 
+  // Pastikan user fixture memang dijadwalkan hari ini. Sebelumnya test selalu
+  // mengasumsikan hari ini hari kerja, sehingga gagal setiap Minggu/libur.
+  const today = getToday();
+  const [scheduleResult] = await pool.query(
+    `INSERT INTO schedule_exceptions (user_id, tanggal, tipe, shift_id, catatan)
+     VALUES (?, ?, 'masuk', 1, 'Fixture test scan QR')
+     ON DUPLICATE KEY UPDATE tipe = VALUES(tipe), shift_id = VALUES(shift_id), catatan = VALUES(catatan)`,
+    [userLogin.data.data.user.id, today]
+  );
+  const testScheduleExceptionId = scheduleResult.insertId || null;
+
+  // Ensure session is CLOSED before testing closed-session rejection
+  await req('POST', '/admin/session/close', { lokasi_id: loc.id }, adminToken);
+
   // Test 2a: Submit while session is CLOSED
   const formClosed = new FormData();
   formClosed.append('kode_qr', loc.kode_qr);
@@ -146,6 +162,14 @@ async function run() {
 
   // Close session cleanup
   await req('POST', '/admin/session/close', { lokasi_id: loc.id }, adminToken);
+  if (testScheduleExceptionId) {
+    await pool.query('DELETE FROM schedule_exceptions WHERE id = ?', [testScheduleExceptionId]);
+  } else {
+    await pool.query(
+      "DELETE FROM schedule_exceptions WHERE user_id = ? AND tanggal = ? AND catatan = 'Fixture test scan QR'",
+      [userLogin.data.data.user.id, today]
+    );
+  }
 
   // --- 3. SOCKET.IO REALTIME CHAT ---
   console.log('\n--- 3. Socket.IO Realtime Chat ---');
@@ -230,10 +254,11 @@ async function run() {
   }
   console.log('========================================\n');
 
+  await pool.end();
   process.exit(failed > 0 ? 1 : 0);
 }
 
 run().catch((err) => {
   console.error('Error:', err);
-  process.exit(1);
+  pool.end().finally(() => process.exit(1));
 });

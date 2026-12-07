@@ -38,20 +38,53 @@ const DAYS = [
   { num: 7, label: 'Minggu' },
 ];
 
-const editUserSchema = z.object({
-  nama: z.string().trim().min(1, 'Nama lengkap wajib diisi').max(120, 'Maksimal 120 karakter'),
-  nip_email: z.string().trim().min(1, 'NIP / Email wajib diisi').max(160, 'Maksimal 160 karakter'),
-  role: z.enum(['user', 'admin']),
-  nik: z.string().trim().max(40, 'Maksimal 40 karakter').optional().or(z.literal('')),
-  jabatan: z.string().trim().max(100, 'Maksimal 100 karakter').optional().or(z.literal('')),
-  departemen: z.string().trim().max(100, 'Maksimal 100 karakter').optional().or(z.literal('')),
-  penempatan: z.string().trim().max(100, 'Maksimal 100 karakter').optional().or(z.literal('')),
-  atasan_langsung: z.string().trim().max(100, 'Maksimal 100 karakter').optional().or(z.literal('')),
-  tanggal_mulai: z.string().min(1, 'Tanggal mulai kerja wajib diisi'),
-  tanggal_berhenti: z.string().optional().or(z.literal('')),
-  hari_kerja: z.array(z.number().int().min(1).max(7)).min(1, 'Pilih minimal 1 hari kerja aktif'),
-  shift_default_id: z.string().min(1, 'Shift default wajib dipilih'),
-});
+const editUserSchema = z
+  .object({
+    nama: z.string().trim().min(1, 'Nama lengkap wajib diisi').max(120, 'Maksimal 120 karakter'),
+    nip_email: z.string().trim().min(1, 'NIP / Email wajib diisi').max(160, 'Maksimal 160 karakter'),
+    role: z.enum(['user', 'admin']),
+    nik: z.string().trim().max(40, 'Maksimal 40 karakter').optional().or(z.literal('')),
+    jabatan: z.string().trim().max(100, 'Maksimal 100 karakter').optional().or(z.literal('')),
+    departemen: z.string().trim().max(100, 'Maksimal 100 karakter').optional().or(z.literal('')),
+    penempatan: z.string().trim().max(100, 'Maksimal 100 karakter').optional().or(z.literal('')),
+    atasan_langsung: z.string().trim().max(100, 'Maksimal 100 karakter').optional().or(z.literal('')),
+    tanggal_mulai: z.string().optional().or(z.literal('')),
+    tanggal_berhenti: z.string().optional().or(z.literal('')),
+    hari_kerja: z.array(z.number().int().min(1).max(7)).default([]),
+    shift_default_id: z.string().optional().or(z.literal('')),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === 'user') {
+      if (!data.tanggal_mulai) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Tanggal mulai kerja wajib diisi untuk karyawan',
+          path: ['tanggal_mulai'],
+        });
+      }
+      if (!data.hari_kerja || data.hari_kerja.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Pilih minimal 1 hari kerja aktif',
+          path: ['hari_kerja'],
+        });
+      }
+      if (!data.shift_default_id) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Shift default wajib dipilih untuk karyawan',
+          path: ['shift_default_id'],
+        });
+      }
+    }
+    if (data.tanggal_mulai && data.tanggal_berhenti && data.tanggal_berhenti < data.tanggal_mulai) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Tanggal berhenti tidak boleh lebih awal dari tanggal mulai',
+        path: ['tanggal_berhenti'],
+      });
+    }
+  });
 
 export default function UserEditPage() {
   const { id } = useParams();
@@ -110,14 +143,15 @@ export default function UserEditPage() {
 
   useEffect(() => {
     if (!user) return;
-    let parsedDays = [1, 2, 3, 4, 5];
+    let parsedDays = user.role === 'admin' ? [] : [1, 2, 3, 4, 5];
     if (Array.isArray(user.hari_kerja)) {
       parsedDays = user.hari_kerja.map(Number);
     } else if (typeof user.hari_kerja === 'string') {
       try {
-        parsedDays = JSON.parse(user.hari_kerja).map(Number);
+        const parsed = JSON.parse(user.hari_kerja);
+        parsedDays = Array.isArray(parsed) ? parsed.map(Number) : parsedDays;
       } catch {
-        parsedDays = [1, 2, 3, 4, 5];
+        // fallback to default
       }
     }
 
@@ -178,7 +212,7 @@ export default function UserEditPage() {
           atasan_langsung: values.atasan_langsung || null,
           tanggal_mulai: values.tanggal_mulai || null,
           tanggal_berhenti: values.tanggal_berhenti || null,
-          hari_kerja: values.hari_kerja,
+          hari_kerja: values.hari_kerja?.length ? values.hari_kerja : null,
           shift_default_id: values.shift_default_id ? Number(values.shift_default_id) : null,
         },
       });
@@ -666,7 +700,7 @@ export default function UserEditPage() {
                     Perhatian Sinkronisasi Absensi
                   </span>
                   <p className="text-[13px] font-medium mt-0.5 leading-relaxed">
-                    Perubahan hari kerja berlaku untuk perhitungan jadwal presensi selanjutnya.
+                    Perubahan pola hari kerja berlaku untuk seluruh data, termasuk tanggal lampau.
                   </p>
                 </div>
               </div>

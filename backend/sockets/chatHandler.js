@@ -1,49 +1,71 @@
 const pool = require('../config/database');
+const { getSignedUrl } = require('../utils/storage');
+
+/**
+ * Validasi kepemilikan path lampiran agar user tidak bisa menyuntikkan
+ * path file privat milik orang lain (mis. foto-absen / foto-profil).
+ */
+function isValidChatAttachmentPath(lampiran, user) {
+  if (!lampiran) return true;
+  if (typeof lampiran !== 'string' || lampiran.includes('..')) return false;
+  if (user.role === 'admin') {
+    return lampiran.startsWith('chat/');
+  }
+  return lampiran.startsWith(`chat/${user.id}/`);
+}
+
+async function getOrCreateConversationId(userId) {
+  await pool.query(
+    'INSERT IGNORE INTO conversations (user_id) VALUES (?)',
+    [userId]
+  );
+  const [convs] = await pool.query(
+    'SELECT id FROM conversations WHERE user_id = ? LIMIT 1',
+    [userId]
+  );
+  return convs[0].id;
+}
 
 function setupChatHandler(io, socket) {
   const user = socket.user;
 
   /**
    * message:send - Client sends a message
-   * Data: { conversation_id (optional for user), isi, client_id, lampiran, lampiran_nama, lampiran_tipe, lampiran_ukuran }
    */
   socket.on('message:send', async (data, callback) => {
     try {
-      const { isi, client_id, lampiran, lampiran_nama, lampiran_tipe, lampiran_ukuran } = data;
+      const payload = data || {};
+      const { isi, client_id, lampiran, lampiran_nama, lampiran_tipe, lampiran_ukuran } = payload;
 
-      if (!client_id) {
-        return callback?.({ error: 'client_id diperlukan' });
+      if (!client_id || typeof client_id !== 'string' || client_id.length > 36) {
+        return callback?.({ error: 'client_id tidak valid' });
       }
 
       if (!isi && !lampiran) {
         return callback?.({ error: 'Pesan atau lampiran diperlukan' });
       }
 
+      if (!isValidChatAttachmentPath(lampiran, user)) {
+        return callback?.({ error: 'Path lampiran tidak valid' });
+      }
+
+      const safeSize =
+        lampiran_ukuran != null && Number.isInteger(Number(lampiran_ukuran)) && Number(lampiran_ukuran) >= 0
+          ? Number(lampiran_ukuran)
+          : null;
+
       // Sanitize text (anti XSS)
-      const sanitizedIsi = isi ? isi.substring(0, 2000).replace(/</g, '&lt;').replace(/>/g, '&gt;') : null;
+      const sanitizedIsi = isi
+        ? String(isi).substring(0, 2000).replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        : null;
 
       let conversationId;
 
       if (user.role === 'user') {
-        // User: find or create their conversation
-        let [convs] = await pool.query(
-          'SELECT id FROM conversations WHERE user_id = ?',
-          [user.id]
-        );
-
-        if (convs.length === 0) {
-          const [result] = await pool.query(
-            'INSERT INTO conversations (user_id) VALUES (?)',
-            [user.id]
-          );
-          conversationId = result.insertId;
-        } else {
-          conversationId = convs[0].id;
-        }
+        conversationId = await getOrCreateConversationId(user.id);
       } else {
-        // Admin: must specify conversation_id
-        conversationId = data.conversation_id;
-        if (!conversationId) {
+        conversationId = Number.parseInt(payload.conversation_id, 10);
+        if (!Number.isInteger(conversationId) || conversationId < 1) {
           return callback?.({ error: 'conversation_id diperlukan untuk admin' });
         }
       }
@@ -55,7 +77,6 @@ function setupChatHandler(io, socket) {
       );
 
       if (existing.length > 0) {
-        // Already saved, just send ack
         return callback?.({
           success: true,
           id: existing[0].id,
@@ -64,53 +85,78 @@ function setupChatHandler(io, socket) {
         });
       }
 
-      // Insert message
       const [result] = await pool.query(
         `INSERT INTO messages (conversation_id, pengirim_id, pengirim_role, isi, lampiran, lampiran_nama, lampiran_tipe, lampiran_ukuran, client_id)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [conversationId, user.id, user.role, sanitizedIsi, lampiran || null, lampiran_nama || null, lampiran_tipe || null, lampiran_ukuran || null, client_id]
+        [
+          conversationId,
+          user.id,
+          user.role,
+          sanitizedIsi,
+          lampiran || null,
+          lampiran_nama || null,
+          lampiran_tipe || null,
+          safeSize,
+          client_id,
+        ]
       );
 
       const messageId = result.insertId;
 
-      // Update conversation timestamp
       await pool.query(
         'UPDATE conversations SET terakhir_pesan_pada = NOW() WHERE id = ?',
         [conversationId]
       );
 
-      // Get the full message for broadcasting
       const [msgs] = await pool.query(
         'SELECT id, conversation_id, pengirim_id, pengirim_role, isi, lampiran, lampiran_nama, lampiran_tipe, lampiran_ukuran, client_id, dibuat_pada FROM messages WHERE id = ?',
         [messageId]
       );
       const msg = msgs[0];
 
-      // Send ack to sender
+      const signedLampiran = msg.lampiran ? await getSignedUrl(msg.lampiran) : null;
+
       callback?.({
         success: true,
         id: msg.id,
         client_id,
         dibuat_pada: msg.dibuat_pada,
+        lampiran: signedLampiran,
       });
 
-      // Get conversation user_id for routing
       const [conv] = await pool.query(
         'SELECT user_id FROM conversations WHERE id = ?',
         [conversationId]
       );
+      if (conv.length === 0) return;
       const convUserId = conv[0].user_id;
 
       if (user.role === 'user') {
-        // User sent a message -> notify all admins
-        io.to('admins').emit('message:new', {
+        const adminPayload = {
           id: msg.id,
           conversation_id: msg.conversation_id,
           pengirim_id: msg.pengirim_id,
           pengirim_role: msg.pengirim_role,
           pengirim_nama: user.nama,
           isi: msg.isi,
-          lampiran: msg.lampiran,
+          lampiran: signedLampiran,
+          lampiran_path: msg.lampiran,
+          lampiran_nama: msg.lampiran_nama,
+          lampiran_tipe: msg.lampiran_tipe,
+          lampiran_ukuran: msg.lampiran_ukuran,
+          client_id: msg.client_id,
+          dibuat_pada: msg.dibuat_pada,
+        };
+        io.to('admins').emit('message:new', adminPayload);
+
+        // Sync other open tabs of the same user
+        socket.to(`user:${user.id}`).emit('message:new', {
+          id: msg.id,
+          conversation_id: msg.conversation_id,
+          pengirim_role: 'user',
+          pengirim_nama: user.nama,
+          isi: msg.isi,
+          lampiran: signedLampiran,
           lampiran_nama: msg.lampiran_nama,
           lampiran_tipe: msg.lampiran_tipe,
           lampiran_ukuran: msg.lampiran_ukuran,
@@ -118,7 +164,6 @@ function setupChatHandler(io, socket) {
           dibuat_pada: msg.dibuat_pada,
         });
 
-        // Update unread count for admins
         const [unread] = await pool.query(
           `SELECT COUNT(*) as count FROM messages m
            JOIN conversations c ON m.conversation_id = c.id
@@ -126,21 +171,23 @@ function setupChatHandler(io, socket) {
         );
         io.to('admins').emit('unread:update', { unread: unread[0].count });
       } else {
-        // Admin sent a message -> notify the user (with fixed identity)
         const [settings] = await pool.query(
           "SELECT kunci, nilai FROM settings WHERE kunci IN ('nama_admin_chat', 'foto_admin_chat')"
         );
         const settingsMap = {};
         settings.forEach((s) => { settingsMap[s.kunci] = s.nilai; });
+        const fotoAdminChatUrl = settingsMap.foto_admin_chat
+          ? await getSignedUrl(settingsMap.foto_admin_chat)
+          : null;
 
         io.to(`user:${convUserId}`).emit('message:new', {
           id: msg.id,
           conversation_id: msg.conversation_id,
-          // Don't send pengirim_id to user
           pengirim_role: 'admin',
           pengirim_nama: settingsMap.nama_admin_chat || 'Admin AbsensiQR',
+          pengirim_foto: fotoAdminChatUrl,
           isi: msg.isi,
-          lampiran: msg.lampiran,
+          lampiran: signedLampiran,
           lampiran_nama: msg.lampiran_nama,
           lampiran_tipe: msg.lampiran_tipe,
           lampiran_ukuran: msg.lampiran_ukuran,
@@ -148,7 +195,6 @@ function setupChatHandler(io, socket) {
           dibuat_pada: msg.dibuat_pada,
         });
 
-        // Also broadcast to other admins
         socket.to('admins').emit('message:new', {
           id: msg.id,
           conversation_id: msg.conversation_id,
@@ -156,7 +202,8 @@ function setupChatHandler(io, socket) {
           pengirim_role: msg.pengirim_role,
           pengirim_nama: user.nama,
           isi: msg.isi,
-          lampiran: msg.lampiran,
+          lampiran: signedLampiran,
+          lampiran_path: msg.lampiran,
           lampiran_nama: msg.lampiran_nama,
           lampiran_tipe: msg.lampiran_tipe,
           lampiran_ukuran: msg.lampiran_ukuran,
@@ -164,7 +211,6 @@ function setupChatHandler(io, socket) {
           dibuat_pada: msg.dibuat_pada,
         });
 
-        // Update unread count for user
         const [userUnread] = await pool.query(
           `SELECT COUNT(*) as count FROM messages m
            JOIN conversations c ON m.conversation_id = c.id
@@ -181,27 +227,43 @@ function setupChatHandler(io, socket) {
 
   /**
    * message:read - Mark messages as read
-   * Data: { conversation_id }
    */
   socket.on('message:read', async (data) => {
     try {
-      const { conversation_id } = data;
-      if (!conversation_id) return;
+      const payload = data || {};
+      let conversationId;
 
-      // Determine which messages to mark
+      if (user.role === 'user') {
+        // Never trust client conversation_id for regular users (prevent IDOR)
+        const [convs] = await pool.query(
+          'SELECT id FROM conversations WHERE user_id = ? LIMIT 1',
+          [user.id]
+        );
+        if (convs.length === 0) return;
+        conversationId = convs[0].id;
+      } else {
+        conversationId = Number.parseInt(payload.conversation_id, 10);
+        if (!Number.isInteger(conversationId) || conversationId < 1) return;
+      }
+
       const readRole = user.role === 'user' ? 'admin' : 'user';
 
       await pool.query(
         `UPDATE messages SET dibaca_pada = NOW()
          WHERE conversation_id = ? AND pengirim_role = ? AND dibaca_pada IS NULL`,
-        [conversation_id, readRole]
+        [conversationId, readRole]
       );
 
-      // Emit updated unread count
       if (user.role === 'user') {
-        socket.emit('unread:update', { unread: 0 });
+        io.to(`user:${user.id}`).emit('unread:update', { unread: 0 });
       } else {
-        // Recalculate admin unread
+        const [convRows] = await pool.query(
+          'SELECT user_id FROM conversations WHERE id = ?',
+          [conversationId]
+        );
+        if (convRows.length > 0) {
+          io.to(`user:${convRows[0].user_id}`).emit('messages:read', { conversation_id: conversationId });
+        }
         const [unread] = await pool.query(
           `SELECT COUNT(*) as count FROM messages m
            JOIN conversations c ON m.conversation_id = c.id
@@ -215,30 +277,169 @@ function setupChatHandler(io, socket) {
   });
 
   /**
-   * typing - Typing indicator
-   * Data: { conversation_id }
+   * user:message:send - Kirim pesan dari HALAMAN USER (bukan panel admin).
    */
-  socket.on('typing', (data) => {
-    const { conversation_id } = data;
-    if (!conversation_id) return;
+  socket.on('user:message:send', async (data, callback) => {
+    try {
+      const payload = data || {};
+      const { isi, client_id, lampiran, lampiran_nama, lampiran_tipe, lampiran_ukuran } = payload;
 
-    if (user.role === 'user') {
-      io.to('admins').emit('typing', {
-        conversation_id,
-        user_id: user.id,
-        nama: user.nama,
+      if (!client_id || typeof client_id !== 'string' || client_id.length > 36) {
+        return callback?.({ error: 'client_id tidak valid' });
+      }
+
+      if (!isi && !lampiran) {
+        return callback?.({ error: 'Pesan atau lampiran diperlukan' });
+      }
+
+      if (!isValidChatAttachmentPath(lampiran, user)) {
+        return callback?.({ error: 'Path lampiran tidak valid' });
+      }
+
+      const safeSize =
+        lampiran_ukuran != null && Number.isInteger(Number(lampiran_ukuran)) && Number(lampiran_ukuran) >= 0
+          ? Number(lampiran_ukuran)
+          : null;
+
+      const sanitizedIsi = isi
+        ? String(isi).substring(0, 2000).replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        : null;
+
+      const conversationId = await getOrCreateConversationId(user.id);
+
+      const [existing] = await pool.query(
+        'SELECT id, dibuat_pada FROM messages WHERE conversation_id = ? AND client_id = ?',
+        [conversationId, client_id]
+      );
+      if (existing.length > 0) {
+        return callback?.({
+          success: true,
+          id: existing[0].id,
+          client_id,
+          conversation_id: conversationId,
+          dibuat_pada: existing[0].dibuat_pada,
+        });
+      }
+
+      const [result] = await pool.query(
+        `INSERT INTO messages
+         (conversation_id, pengirim_id, pengirim_role, isi, lampiran, lampiran_nama, lampiran_tipe, lampiran_ukuran, client_id)
+         VALUES (?, ?, 'user', ?, ?, ?, ?, ?, ?)`,
+        [
+          conversationId,
+          user.id,
+          sanitizedIsi,
+          lampiran || null,
+          lampiran_nama || null,
+          lampiran_tipe || null,
+          safeSize,
+          client_id,
+        ]
+      );
+
+      const messageId = result.insertId;
+
+      await pool.query('UPDATE conversations SET terakhir_pesan_pada = NOW() WHERE id = ?', [
+        conversationId,
+      ]);
+
+      const [msgs] = await pool.query(
+        'SELECT id, conversation_id, isi, lampiran, lampiran_nama, lampiran_tipe, lampiran_ukuran, client_id, dibuat_pada FROM messages WHERE id = ?',
+        [messageId]
+      );
+      const msg = msgs[0];
+      const signedLampiran = msg.lampiran ? await getSignedUrl(msg.lampiran) : null;
+
+      callback?.({
+        success: true,
+        id: msg.id,
+        client_id,
+        conversation_id: conversationId,
+        dibuat_pada: msg.dibuat_pada,
+        lampiran: signedLampiran,
       });
-    } else {
-      // Get user_id from conversation to send typing to them
-      pool.query('SELECT user_id FROM conversations WHERE id = ?', [conversation_id])
-        .then(([rows]) => {
-          if (rows.length > 0) {
-            io.to(`user:${rows[0].user_id}`).emit('typing', {
-              conversation_id,
-            });
-          }
-        })
-        .catch(() => {});
+
+      io.to('admins').emit('message:new', {
+        id: msg.id,
+        conversation_id: msg.conversation_id,
+        pengirim_role: 'user',
+        pengirim_nama: user.nama,
+        isi: msg.isi,
+        lampiran: signedLampiran,
+        lampiran_path: msg.lampiran,
+        lampiran_nama: msg.lampiran_nama,
+        lampiran_tipe: msg.lampiran_tipe,
+        lampiran_ukuran: msg.lampiran_ukuran,
+        client_id: msg.client_id,
+        dibuat_pada: msg.dibuat_pada,
+      });
+
+      const [unread] = await pool.query(
+        `SELECT COUNT(*) as count FROM messages m
+         JOIN conversations c ON m.conversation_id = c.id
+         WHERE m.pengirim_role = 'user' AND m.dibaca_pada IS NULL`
+      );
+      io.to('admins').emit('unread:update', { unread: unread[0].count });
+    } catch (error) {
+      console.error('user:message:send error:', error);
+      callback?.({ error: 'Gagal mengirim pesan' });
+    }
+  });
+
+  /**
+   * user:message:read - Tandai balasan admin sudah dibaca dari halaman user.
+   */
+  socket.on('user:message:read', async () => {
+    try {
+      const [convs] = await pool.query('SELECT id FROM conversations WHERE user_id = ?', [user.id]);
+      if (convs.length === 0) return;
+      const conversationId = convs[0].id;
+
+      await pool.query(
+        `UPDATE messages SET dibaca_pada = NOW()
+         WHERE conversation_id = ? AND pengirim_role = 'admin' AND dibaca_pada IS NULL`,
+        [conversationId]
+      );
+
+      io.to(`user:${user.id}`).emit('unread:update', { unread: 0 });
+    } catch (error) {
+      console.error('user:message:read error:', error);
+    }
+  });
+
+  /**
+   * typing - Typing indicator (guarded against malformed payloads & IDOR)
+   */
+  socket.on('typing', async (data) => {
+    try {
+      const payload = data || {};
+
+      if (user.role === 'user') {
+        const [convs] = await pool.query(
+          'SELECT id FROM conversations WHERE user_id = ? LIMIT 1',
+          [user.id]
+        );
+        if (convs.length === 0) return;
+        io.to('admins').emit('typing', {
+          conversation_id: convs[0].id,
+          user_id: user.id,
+          nama: user.nama,
+        });
+      } else {
+        const conversationId = Number.parseInt(payload.conversation_id, 10);
+        if (!Number.isInteger(conversationId) || conversationId < 1) return;
+        const [rows] = await pool.query(
+          'SELECT user_id FROM conversations WHERE id = ?',
+          [conversationId]
+        );
+        if (rows.length > 0) {
+          io.to(`user:${rows[0].user_id}`).emit('typing', {
+            conversation_id: conversationId,
+          });
+        }
+      }
+    } catch (error) {
+      console.error('typing error:', error);
     }
   });
 }

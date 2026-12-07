@@ -8,12 +8,7 @@ const {
   getQRCode,
   regenerateQR,
 } = require('../../controller/admin/locationController');
-const authenticate = require('../../middleware/authenticate');
-const adminOnly = require('../../middleware/adminOnly');
 const validate = require('../../middleware/validate');
-
-// All routes require authentication + admin role
-router.use(authenticate, adminOnly);
 
 // GET /api/admin/locations
 router.get('/', getLocations);

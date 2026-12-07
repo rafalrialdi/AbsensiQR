@@ -3,22 +3,27 @@ const { sendError } = require('../utils/response');
 const pool = require('../config/database');
 
 async function authenticate(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return sendError(res, 'Silakan login terlebih dahulu', 401);
+  }
+
+  const token = authHeader.split(' ')[1];
+  if (!token) {
+    return sendError(res, 'Silakan login terlebih dahulu', 401);
+  }
+
+  let decoded;
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return sendError(res, 'Silakan login terlebih dahulu', 401);
-    }
+    decoded = verifyAccessToken(token);
+  } catch {
+    return sendError(res, 'Token tidak valid atau sudah kedaluwarsa', 401);
+  }
 
-    const token = authHeader.split(' ')[1];
-    if (!token) {
-      return sendError(res, 'Silakan login terlebih dahulu', 401);
-    }
-
-    const decoded = verifyAccessToken(token);
-
+  try {
     // Verify token_version matches (for session invalidation)
     const [users] = await pool.query(
-      'SELECT id, nama, nip_email, role, aktif, token_version, wajib_ganti_password, foto_profil, shift_default_id, hari_kerja, tanggal_mulai, tanggal_berhenti FROM users WHERE id = ?',
+      'SELECT id, nama, nip_email, role, aktif, wajib_ganti_password, token_version, foto_profil, shift_default_id, hari_kerja, tanggal_mulai, tanggal_berhenti FROM users WHERE id = ?',
       [decoded.id]
     );
 
@@ -42,8 +47,8 @@ async function authenticate(req, res, next) {
       nip_email: user.nip_email,
       role: user.role,
       aktif: user.aktif,
+      wajib_ganti_password: Boolean(user.wajib_ganti_password),
       token_version: user.token_version,
-      wajib_ganti_password: user.wajib_ganti_password,
       foto_profil: user.foto_profil,
       shift_default_id: user.shift_default_id,
       hari_kerja: user.hari_kerja,
@@ -53,7 +58,8 @@ async function authenticate(req, res, next) {
 
     return next();
   } catch (error) {
-    return sendError(res, 'Token tidak valid atau sudah kedaluwarsa', 401);
+    console.error('Authenticate DB error:', error);
+    return sendError(res, 'Layanan database sementara tidak tersedia, silakan coba lagi', 503);
   }
 }
 

@@ -1,86 +1,90 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Lenis from 'lenis';
-import {
-  LayoutDashboard,
-  CalendarDays,
-  Users,
-  MessageSquare,
-  QrCode,
-  Clock,
-  CalendarOff,
-  Settings,
-  ChevronsUpDown,
-  LogOut,
-  Menu,
-  X,
-  Contact,
-} from 'lucide-react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Menu } from 'lucide-react';
 import { api } from '../lib/api';
 import { getAuthToken, getAuthUser, clearAuthSession } from '../lib/auth';
 import { getSocket, disconnectSocket } from '../lib/socket';
-import { Logo } from './Logo';
 import { ErrorBoundary } from './ErrorBoundary';
 import { AnimatedHeading } from './AnimatedHeading';
+import { DashboardSkeleton } from './SkeletonLoader';
+import { AdminSidebar } from './admin/AdminSidebar';
+import { SidebarProvider, SidebarTrigger, useSidebar } from './ui/sidebar';
+import { TooltipProvider } from './ui/tooltip';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const PAGE_TITLES = [
   { path: '/admin/rekap', title: 'Rekap Absensi' },
   { path: '/admin/users', title: 'Manajemen User' },
-  { path: '/admin/settings/locations', title: 'Lokasi & QR' },
-  { path: '/admin/settings/shifts', title: 'Pengaturan Shift' },
-  { path: '/admin/settings/holidays', title: 'Hari Libur' },
-  { path: '/admin/settings/general', title: 'Pengaturan Umum' },
+  {
+    path: '/admin/settings/locations',
+    title: 'Lokasi & QR',
+    subtitle: 'Atur lokasi kerja dan QR absensi yang ditempel di lokasi.',
+  },
+  {
+    path: '/admin/settings/shifts',
+    title: 'Shift',
+    subtitle: 'Atur jam kerja yang dipakai untuk menentukan status Hadir atau Terlambat.',
+  },
+  {
+    path: '/admin/settings/holidays',
+    title: 'Hari Libur',
+    subtitle: 'Libur berlaku untuk semua karyawan. Pengecualian per orang diatur di Detail User.',
+  },
+  {
+    path: '/admin/settings/general',
+    title: 'Umum',
+    subtitle: 'Atur aturan dasar absensi dan tampilan admin di chat.',
+  },
   { path: '/admin/account', title: 'Pengaturan Akun' },
   { path: '/admin', title: 'Dashboard' },
 ];
 
 export default function AdminLayout() {
+  return (
+    <TooltipProvider delayDuration={120}>
+      <SidebarProvider defaultOpen={false}>
+        <AdminLayoutContent />
+      </SidebarProvider>
+    </TooltipProvider>
+  );
+}
+
+function AdminLayoutContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const { open, openMobile, setOpenMobile } = useSidebar();
 
-  const [isHovered, setIsHovered] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [chatConversationOpen, setChatConversationOpen] = useState(false);
-  const sidebarScrollRef = useRef(null);
-
-  const collapsed = !mobileOpen && !isHovered;
-
-  // Auto-scroll sidebar ke bawah saat dropdown profil dibuka agar seluruh menu terlihat
-  useEffect(() => {
-    if (profileMenuOpen && !collapsed && sidebarScrollRef.current) {
-      requestAnimationFrame(() => {
-        sidebarScrollRef.current?.scrollTo({
-          top: sidebarScrollRef.current.scrollHeight,
-          behavior: 'smooth',
-        });
-      });
-    }
-  }, [profileMenuOpen, collapsed]);
+  const lenisRef = useRef(null);
 
   const token = getAuthToken();
   const cachedUser = getAuthUser();
+  const isAuthorizedAdmin = Boolean(token && cachedUser?.role === 'admin');
 
   // Wajib: useEffect cek token & role admin di seluruh halaman admin
   useEffect(() => {
     const currentToken = getAuthToken();
     const currentUser = getAuthUser();
-    if (!currentToken || currentUser?.role !== 'admin') {
-      if (currentToken && currentUser?.role !== 'admin') {
-        clearAuthSession();
-      }
+    if (!currentToken || !currentUser?.role) {
       navigate('/login', { replace: true });
+    } else if (currentUser.role !== 'admin') {
+      navigate('/absensi', { replace: true });
     }
   }, [navigate, location.pathname]);
 
   // Reset scroll ke atas saat pindah halaman admin
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (lenisRef.current) lenisRef.current.scrollTo(0, { immediate: true });
+    else window.scrollTo(0, 0);
   }, [location.pathname]);
 
-  // Lenis smooth scroll
+  // Lenis smooth scroll + sinkronisasi GSAP ScrollTrigger
   useEffect(() => {
     const lenis = new Lenis({
       duration: 1.0,
@@ -88,6 +92,8 @@ export default function AdminLayout() {
       allowNestedScroll: 'smooth',
       prevent: (node) => Boolean(node?.closest?.('[data-lenis-prevent], [role="dialog"]')),
     });
+    lenisRef.current = lenis;
+    lenis.on('scroll', ScrollTrigger.update);
     let rafId;
     function raf(time) {
       lenis.raf(time);
@@ -97,6 +103,7 @@ export default function AdminLayout() {
     return () => {
       cancelAnimationFrame(rafId);
       lenis.destroy();
+      lenisRef.current = null;
     };
   }, []);
 
@@ -134,14 +141,21 @@ export default function AdminLayout() {
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
     };
 
+    const handleSessionUpdated = () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'session'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+    };
+
     socket.on('unread:update', handleUnreadUpdate);
     socket.on('message:new', handleNewMessage);
     socket.on('attendance:new', handleNewAttendance);
+    socket.on('session:updated', handleSessionUpdated);
 
     return () => {
       socket.off('unread:update', handleUnreadUpdate);
       socket.off('message:new', handleNewMessage);
       socket.off('attendance:new', handleNewAttendance);
+      socket.off('session:updated', handleSessionUpdated);
     };
   }, [token, cachedUser?.role, queryClient]);
 
@@ -167,6 +181,7 @@ export default function AdminLayout() {
     [normalizedPath]
   );
   const pageTitle = matchedPage?.title || '';
+  const pageSubtitle = matchedPage?.subtitle || '';
   const isChatRoute = normalizedPath === '/admin/chat';
 
   useEffect(() => {
@@ -186,68 +201,15 @@ export default function AdminLayout() {
     }).format(new Date());
   }, []);
 
-  const mainNav = useMemo(
-    () => [
-      { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-      { to: '/admin/rekap', label: 'Rekap Absensi', icon: CalendarDays },
-      { to: '/admin/users', label: 'Manajemen User', icon: Users },
-      { to: '/admin/chat', label: 'Chat', icon: MessageSquare, badge: unreadCount },
-    ],
-    [unreadCount]
-  );
-
-  const settingsNav = useMemo(
-    () => [
-      { to: '/admin/settings/locations', label: 'Lokasi & QR', icon: QrCode },
-      { to: '/admin/settings/shifts', label: 'Shift', icon: Clock },
-      { to: '/admin/settings/holidays', label: 'Hari Libur', icon: CalendarOff },
-      { to: '/admin/settings/general', label: 'Umum', icon: Settings },
-    ],
-    []
-  );
-
-  const renderNavLink = (item) => {
-    const Icon = item.icon;
+  if (!isAuthorizedAdmin) {
     return (
-      <NavLink
-        key={item.to}
-        to={item.to}
-        end={item.end}
-        onClick={() => setMobileOpen(false)}
-        title={collapsed ? item.label : undefined}
-        className={({ isActive }) =>
-          `flex items-center ${
-            collapsed ? 'justify-center px-2.5' : 'justify-between px-3.5'
-          } py-2.5 rounded-xl text-sm transition-all ${
-            isActive
-              ? 'bg-butter text-ink font-extrabold shadow-[0_4px_0_rgba(14,26,68,0.2)]'
-              : 'text-mist font-bold hover:bg-ink-soft hover:text-white'
-          }`
-        }
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <Icon className="w-5 h-5 shrink-0" />
-          {!collapsed && <span className="truncate">{item.label}</span>}
+      <div className="min-h-screen bg-paper p-6 sm:p-10">
+        <div className="max-w-5xl mx-auto">
+          <DashboardSkeleton />
         </div>
-        {item.badge > 0 && (
-          <span
-            className={`${
-              collapsed ? 'absolute -top-1 -right-1 px-1.5 py-0' : 'px-2 py-0.5'
-            } rounded-full bg-tomato text-ink text-xs font-extrabold tabular-nums shadow-[0_2px_0_rgba(14,26,68,0.15)]`}
-          >
-            {item.badge}
-          </span>
-        )}
-      </NavLink>
+      </div>
     );
-  };
-
-  const initials = (adminUser?.nama || 'AD')
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  }
 
   return (
     <div
@@ -259,138 +221,28 @@ export default function AdminLayout() {
           : 'min-h-screen'
       }`}
     >
-      {/* Mobile Overlay */}
-      {mobileOpen && (
+      {/* Overlay drawer mobile */}
+      {openMobile && (
         <div
-          className="fixed inset-0 bg-ink/40 backdrop-blur-xs z-40 lg:hidden"
-          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-xs lg:hidden"
+          onClick={() => setOpenMobile(false)}
         />
       )}
 
-      {/* Sidebar */}
-      <aside
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => {
-          setIsHovered(false);
-          setProfileMenuOpen(false);
-        }}
-        className={`fixed left-0 top-0 h-screen bg-ink text-mist z-50 flex flex-col justify-between select-none shadow-[4px_0_0_rgba(14,26,68,0.06)] transition-all duration-200 no-print ${
-          collapsed ? 'w-[84px]' : 'w-[260px]'
-        } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
-      >
-        <div
-          ref={sidebarScrollRef}
-          className="flex flex-col flex-1 overflow-y-auto px-3.5 pt-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {/* Logo */}
-          <div
-            className={`flex items-center ${
-              collapsed ? 'justify-center' : 'justify-between px-1.5'
-            } mb-7`}
-          >
-            <Logo variant="dark" collapsed={collapsed} />
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              className="lg:hidden p-1.5 rounded-xl text-mist hover:text-white hover:bg-ink-soft cursor-pointer"
-              aria-label="Tutup menu"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+      <AdminSidebar
+        adminUser={adminUser}
+        unreadCount={unreadCount}
+        onLogout={handleLogout}
+      />
 
-          {/* Main Nav */}
-          <nav className="flex flex-col gap-1.5 relative">
-            {mainNav.map((item) => (
-              <div key={item.to} className="relative">
-                {renderNavLink(item)}
-              </div>
-            ))}
-          </nav>
-
-          {/* Settings Label */}
-          {!collapsed ? (
-            <div className="pt-6 pb-2 px-3">
-              <span className="text-[11px] font-extrabold uppercase text-mist/60 tracking-widest">
-                PENGATURAN
-              </span>
-            </div>
-          ) : (
-            <div className="my-4 border-t border-mist/15" />
-          )}
-
-          {/* Settings Nav */}
-          <nav className="flex flex-col gap-1.5">{settingsNav.map(renderNavLink)}</nav>
-
-          {/* Profile Card + Dropdown (inline below Settings Nav, matching Stitch) */}
-          <div className="mt-4 pt-3 border-t border-mist/20 px-1 pb-6">
-            <button
-              type="button"
-              onClick={() => setProfileMenuOpen((prev) => !prev)}
-              className={`w-full flex items-center ${
-                collapsed ? 'justify-center p-2' : 'justify-between p-2.5'
-              } rounded-full bg-ink-soft/40 hover:bg-ink-soft border border-mist/20 transition-all cursor-pointer group`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                {adminUser?.foto_profil_url ? (
-                  <img
-                    src={adminUser.foto_profil_url}
-                    alt={adminUser.nama}
-                    className="w-9 h-9 rounded-full object-cover shrink-0 border border-mist/30"
-                  />
-                ) : (
-                  <div className="w-9 h-9 rounded-full bg-butter text-ink font-display font-extrabold text-xs flex items-center justify-center shrink-0">
-                    {initials}
-                  </div>
-                )}
-                {!collapsed && (
-                  <div className="flex flex-col text-left min-w-0">
-                    <span className="text-sm font-bold text-white truncate leading-tight group-hover:text-butter transition-colors">
-                      {adminUser?.nama || 'Admin'}
-                    </span>
-                    <span className="text-xs text-mist leading-tight mt-0.5">Admin</span>
-                  </div>
-                )}
-              </div>
-              {!collapsed && (
-                <ChevronsUpDown className="w-4 h-4 text-mist group-hover:text-white transition-colors shrink-0 mr-1" />
-              )}
-            </button>
-
-            {profileMenuOpen && !collapsed && (
-              <div className="mt-2.5 rounded-[26px] bg-ink-soft/50 border border-mist/20 overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.2)]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileMenuOpen(false);
-                    setMobileOpen(false);
-                    navigate('/absensi');
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-3.5 text-sm font-bold text-white hover:bg-ink-soft transition-colors cursor-pointer"
-                >
-                  <Contact className="w-4 h-4 text-mist shrink-0" />
-                  <span>Halaman User</span>
-                </button>
-                <div className="border-t border-mist/15 mx-3" />
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-4 py-3.5 text-sm font-bold text-tomato hover:bg-ink-soft transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4 shrink-0" />
-                  <span>Keluar</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Container */}
+      {/* Main Container: offset hanya mengikuti state dipin, bukan hover */}
       <div
-        className={`flex-1 flex flex-col transition-all duration-200 ${
-          collapsed ? 'lg:pl-[84px]' : 'lg:pl-[260px]'
-        } ${isChatRoute ? 'min-h-0 md:overflow-hidden' : 'min-h-screen'}`}
+        className={`admin-main-offset flex-1 flex flex-col transition-[padding] duration-200 ${
+          isChatRoute ? 'min-h-0 md:overflow-hidden' : 'min-h-screen'
+        }`}
+        style={{
+          '--admin-sidebar-offset': `calc(0.75rem + ${open ? '16rem' : '4.5rem'} + 1rem)`,
+        }}
       >
         {/* Topbar */}
         {matchedPage ? (
@@ -399,20 +251,21 @@ export default function AdminLayout() {
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setMobileOpen(true)}
+                  onClick={() => setOpenMobile(true)}
                   className="lg:hidden p-2 rounded-xl bg-surface border border-border text-ink hover:bg-surface-subtle cursor-pointer"
                   aria-label="Buka menu"
                 >
                   <Menu className="w-5 h-5" />
                 </button>
+                <SidebarTrigger className="hidden lg:inline-flex" />
                 <div className="flex flex-col min-w-0">
                   <AnimatedHeading
                     text={pageTitle}
                     as="h1"
                     className="font-display font-extrabold text-2xl sm:text-[2rem] leading-[1.1] text-ink tracking-tight truncate"
                   />
-                  <p className="text-xs font-semibold text-ink-muted mt-0.5 tabular-nums">
-                    {formattedToday}
+                  <p className="mt-0.5 truncate text-xs font-semibold text-ink-muted tabular-nums">
+                    {pageSubtitle || formattedToday}
                   </p>
                 </div>
               </div>
@@ -423,7 +276,7 @@ export default function AdminLayout() {
             <div className={`${isChatRoute ? 'h-16' : 'h-14'} px-4 sm:px-6 flex items-center gap-3`}>
               <button
                 type="button"
-                onClick={() => setMobileOpen(true)}
+                onClick={() => setOpenMobile(true)}
                 className={`${isChatRoute ? 'w-11 h-11 rounded-full' : 'p-2 rounded-xl'} bg-surface border border-border text-ink hover:bg-surface-subtle cursor-pointer flex items-center justify-center`}
                 aria-label="Buka menu"
               >
@@ -442,7 +295,7 @@ export default function AdminLayout() {
         <main
           className={
             isChatRoute
-               ? `flex-1 min-h-0 w-full flex flex-col ${chatConversationOpen ? 'px-0 py-0 md:px-6 lg:px-8 md:py-4 lg:py-6' : 'px-0 py-0 md:px-6 lg:px-8 md:py-4 lg:py-6'}`
+              ? 'flex-1 min-h-0 w-full flex flex-col px-0 py-0 md:px-6 lg:px-8 md:py-4 lg:py-6'
               : 'flex-1 w-full px-4 sm:px-6 lg:px-8 py-6'
           }
         >

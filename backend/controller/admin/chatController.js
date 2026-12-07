@@ -73,9 +73,12 @@ async function getConversations(req, res) {
  */
 async function getConversationMessages(req, res) {
   try {
-    const conversationId = parseInt(req.params.id, 10);
+    const conversationId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(conversationId) || conversationId < 1) {
+      return sendError(res, 'Percakapan tidak ditemukan', 404);
+    }
     const { before, after, limit: limitStr } = req.query;
-    const limit = Math.min(parseInt(limitStr, 10) || 30, 50);
+    const limit = Math.max(1, Math.min(parseInt(limitStr, 10) || 30, 50));
 
     // Verify conversation exists
     const [convs] = await pool.query(
@@ -97,16 +100,28 @@ async function getConversationMessages(req, res) {
     `;
     const params = [conversationId];
 
-    if (before) {
+    const hasBefore = before !== undefined && before !== '';
+    const hasAfter = after !== undefined && after !== '';
+
+    if (hasBefore) {
+      const beforeId = Number.parseInt(before, 10);
+      if (!Number.isInteger(beforeId) || beforeId < 1) {
+        return sendError(res, 'Parameter before tidak valid', 400);
+      }
       query += ' AND m.id < ?';
-      params.push(parseInt(before, 10));
+      params.push(beforeId);
     }
-    if (after) {
+    if (hasAfter) {
+      const afterId = Number.parseInt(after, 10);
+      if (!Number.isInteger(afterId) || afterId < 1) {
+        return sendError(res, 'Parameter after tidak valid', 400);
+      }
       query += ' AND m.id > ?';
-      params.push(parseInt(after, 10));
+      params.push(afterId);
     }
 
-    query += ' ORDER BY m.id DESC LIMIT ?';
+    const ascending = hasAfter && !hasBefore;
+    query += ascending ? ' ORDER BY m.id ASC LIMIT ?' : ' ORDER BY m.id DESC LIMIT ?';
     params.push(limit);
 
     const [messages] = await pool.query(query, params);
@@ -137,8 +152,7 @@ async function getConversationMessages(req, res) {
       dibuat_pada: m.dibuat_pada,
     }));
 
-    // Reverse to chronological
-    formatted.reverse();
+    if (!ascending) formatted.reverse();
 
     return sendSuccess(res, 'Pesan berhasil dimuat', {
       conversation_id: conversationId,

@@ -11,13 +11,8 @@ const {
   toggleAktif,
   uploadUserFoto,
 } = require('../../controller/admin/userController');
-const authenticate = require('../../middleware/authenticate');
-const adminOnly = require('../../middleware/adminOnly');
 const validate = require('../../middleware/validate');
 const { uploadFotoProfil } = require('../../middleware/upload');
-
-// All routes require authentication + admin role
-router.use(authenticate, adminOnly);
 
 // GET /api/admin/users
 router.get('/', getUsers);

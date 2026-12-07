@@ -40,9 +40,9 @@ const getUsers = async (req, res) => {
       params.push(role);
     }
 
-    if (status === 'active') {
+    if (status === 'active' || status === 'aktif') {
       conditions.push('u.aktif = 1');
-    } else if (status === 'inactive') {
+    } else if (status === 'inactive' || status === 'nonaktif') {
       conditions.push('u.aktif = 0');
     }
 
@@ -117,6 +117,20 @@ const createUser = async (req, res) => {
       shift_default_id,
     } = req.body;
 
+    // Validate hari_kerja items (1..7) if provided
+    if (hari_kerja !== undefined && hari_kerja !== null) {
+      if (
+        !Array.isArray(hari_kerja) ||
+        !hari_kerja.every((d) => Number.isInteger(d) && d >= 1 && d <= 7)
+      ) {
+        return sendError(res, 'Hari kerja harus berupa daftar angka 1 sampai 7', 422);
+      }
+    }
+
+    if (tanggal_mulai && tanggal_berhenti && tanggal_berhenti < tanggal_mulai) {
+      return sendError(res, 'Tanggal berhenti tidak boleh lebih awal dari tanggal mulai', 422);
+    }
+
     // For role=user, jadwal fields are required
     if (role === 'user') {
       if (!tanggal_mulai) {
@@ -171,8 +185,8 @@ const createUser = async (req, res) => {
     const [result] = await pool.query(
       `INSERT INTO users (nama, nip_email, password_hash, role, nik, jabatan, departemen,
         penempatan, atasan_langsung, tanggal_mulai, tanggal_berhenti, hari_kerja,
-        shift_default_id, wajib_ganti_password)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        shift_default_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         nama,
         nip_email,
@@ -214,7 +228,7 @@ const getUserById = async (req, res) => {
     // Fetch user with shift and location
     const [users] = await pool.query(
       `SELECT u.id, u.nama, u.nip_email, u.role, u.foto_profil, u.aktif,
-              u.wajib_ganti_password, u.tanggal_mulai, u.tanggal_berhenti,
+              u.tanggal_mulai, u.tanggal_berhenti,
               u.hari_kerja, u.shift_default_id, u.nik, u.jabatan,
               u.departemen, u.penempatan, u.atasan_langsung,
               u.dibuat_pada, u.diubah_pada,
@@ -241,7 +255,6 @@ const getUserById = async (req, res) => {
       role: user.role,
       foto_profil: user.foto_profil,
       aktif: user.aktif,
-      wajib_ganti_password: user.wajib_ganti_password,
       tanggal_mulai: user.tanggal_mulai,
       tanggal_berhenti: user.tanggal_berhenti,
       hari_kerja: user.hari_kerja,
@@ -402,17 +415,61 @@ const updateUser = async (req, res) => {
     const updatedAtasan = atasan_langsung !== undefined ? (atasan_langsung || null) : oldUser.atasan_langsung;
     const updatedTglMulai = tanggal_mulai !== undefined ? (tanggal_mulai || null) : oldUser.tanggal_mulai;
     const updatedTglBerhenti = tanggal_berhenti !== undefined ? (tanggal_berhenti || null) : oldUser.tanggal_berhenti;
-    const updatedHariKerja = hari_kerja !== undefined
-      ? (hari_kerja ? JSON.stringify(hari_kerja) : null)
-      : (oldUser.hari_kerja ? (typeof oldUser.hari_kerja === 'string' ? oldUser.hari_kerja : JSON.stringify(oldUser.hari_kerja)) : null);
+
+    if (hari_kerja !== undefined && hari_kerja !== null) {
+      if (
+        !Array.isArray(hari_kerja) ||
+        !hari_kerja.every((d) => Number.isInteger(d) && d >= 1 && d <= 7)
+      ) {
+        return sendError(res, 'Hari kerja harus berupa daftar angka 1 sampai 7', 422);
+      }
+    }
+
+    const updatedHariKerjaArr = hari_kerja !== undefined
+      ? (Array.isArray(hari_kerja) && hari_kerja.length > 0 ? hari_kerja : null)
+      : (oldUser.hari_kerja ? (typeof oldUser.hari_kerja === 'string' ? JSON.parse(oldUser.hari_kerja) : oldUser.hari_kerja) : null);
+    const updatedHariKerja = updatedHariKerjaArr ? JSON.stringify(updatedHariKerjaArr) : null;
     const updatedShiftId = shift_default_id !== undefined ? (shift_default_id || null) : oldUser.shift_default_id;
+
+    // Prevent self-demotion and removing last active admin
+    const roleChanged = updatedRole !== oldUser.role;
+    if (roleChanged && oldUser.role === 'admin' && updatedRole !== 'admin') {
+      if (parseInt(id, 10) === req.user.id) {
+        return sendError(res, 'Tidak dapat menurunkan role akun sendiri', 400);
+      }
+      if (oldUser.aktif) {
+        const [adminCount] = await pool.query(
+          'SELECT COUNT(*) AS count FROM users WHERE role = ? AND aktif = 1 AND id != ?',
+          ['admin', id]
+        );
+        if (adminCount[0].count < 1) {
+          return sendError(res, 'Harus ada minimal 1 admin aktif', 400);
+        }
+      }
+    }
+
+    if (updatedTglMulai && updatedTglBerhenti && String(updatedTglBerhenti).slice(0, 10) < String(updatedTglMulai).slice(0, 10)) {
+      return sendError(res, 'Tanggal berhenti tidak boleh lebih awal dari tanggal mulai', 422);
+    }
+
+    if (updatedRole === 'user') {
+      if (!updatedTglMulai) {
+        return sendError(res, 'Tanggal mulai wajib diisi untuk role user', 422);
+      }
+      if (!Array.isArray(updatedHariKerjaArr) || updatedHariKerjaArr.length === 0) {
+        return sendError(res, 'Hari kerja wajib diisi untuk role user', 422);
+      }
+      if (!updatedShiftId) {
+        return sendError(res, 'Shift default wajib diisi untuk role user', 422);
+      }
+    }
 
     await pool.query(
       `UPDATE users SET
         nama = ?, nip_email = ?, role = ?, nik = ?, jabatan = ?,
         departemen = ?, penempatan = ?, atasan_langsung = ?,
         tanggal_mulai = ?, tanggal_berhenti = ?, hari_kerja = ?,
-        shift_default_id = ?, diubah_pada = NOW()
+        shift_default_id = ?,${roleChanged ? ' token_version = token_version + 1,' : ''} diubah_pada = NOW()
        WHERE id = ?`,
       [
         updatedNama, updatedNipEmail, updatedRole, updatedNik, updatedJabatan,
@@ -421,6 +478,11 @@ const updateUser = async (req, res) => {
         updatedShiftId, id,
       ]
     );
+
+    if (roleChanged) {
+      const io = req.app.get('io');
+      if (io) io.in(`user:${id}`).disconnectSockets(true);
+    }
 
     // Audit log
     const nilaiLama = {
@@ -477,7 +539,7 @@ const resetPassword = async (req, res) => {
     const salt = await bcrypt.genSalt(12);
     const passwordHash = await bcrypt.hash(tempPassword, salt);
 
-    // Update password, set wajib_ganti_password, increment token_version
+    // Update password, mark wajib_ganti_password = 1, and increment token_version
     const newTokenVersion = user.token_version + 1;
     await pool.query(
       `UPDATE users
@@ -485,6 +547,9 @@ const resetPassword = async (req, res) => {
        WHERE id = ?`,
       [passwordHash, newTokenVersion, id]
     );
+
+    const io = req.app.get('io');
+    if (io) io.in(`user:${id}`).disconnectSockets(true);
 
     await logAudit(req.user.id, 'RESET_PASSWORD', 'users', id, null, {
       target_nama: user.nama,
@@ -549,6 +614,11 @@ const toggleAktif = async (req, res) => {
       [...updateParams, id]
     );
 
+    if (newAktif === 0) {
+      const io = req.app.get('io');
+      if (io) io.in(`user:${id}`).disconnectSockets(true);
+    }
+
     await logAudit(req.user.id, 'TOGGLE_AKTIF_USER', 'users', id,
       { aktif: user.aktif },
       { aktif: newAktif }
@@ -591,12 +661,11 @@ const uploadUserFoto = async (req, res) => {
     const oldFotoPath = users[0].foto_profil;
 
     const processedBuffer = await sharp(req.file.buffer)
+      .rotate()
       .resize(400, 400, {
         fit: 'cover',
         position: 'center',
       })
-      .rotate()
-      .withMetadata({ orientation: undefined })
       .jpeg({ quality: 85 })
       .toBuffer();
 
@@ -609,6 +678,11 @@ const uploadUserFoto = async (req, res) => {
     }
     const uploadPath = uploadResult.path;
 
+    await pool.query(
+      'UPDATE users SET foto_profil = ?, diubah_pada = NOW() WHERE id = ?',
+      [uploadPath, id]
+    );
+
     if (oldFotoPath) {
       try {
         await deleteFile(oldFotoPath);
@@ -616,11 +690,6 @@ const uploadUserFoto = async (req, res) => {
         console.error('Error deleting old foto:', err);
       }
     }
-
-    await pool.query(
-      'UPDATE users SET foto_profil = ?, diubah_pada = NOW() WHERE id = ?',
-      [uploadPath, id]
-    );
 
     const fotoUrl = await getSignedUrl(uploadPath);
 

@@ -1,5 +1,6 @@
+const path = require('path');
 const mysql = require('mysql2/promise');
-require('dotenv').config();
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
@@ -11,7 +12,13 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   queueLimit: 0,
   timezone: '+00:00',
+  dateStrings: ['DATE'],
   charset: 'utf8mb4',
+});
+
+// Pastikan setiap koneksi sesi MySQL menggunakan UTC agar NOW() dan DATE_ADD konsisten
+pool.on('connection', (connection) => {
+  connection.query("SET time_zone = '+00:00'");
 });
 
 pool.getConnection()

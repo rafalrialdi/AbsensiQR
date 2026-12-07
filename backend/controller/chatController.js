@@ -13,23 +13,14 @@ async function getMessages(req, res) {
   try {
     const userId = req.user.id;
     const { before, after, limit: limitStr } = req.query;
-    const limit = Math.min(parseInt(limitStr, 10) || 30, 50);
+    const limit = Math.max(1, Math.min(parseInt(limitStr, 10) || 30, 50));
 
-    // Find or create conversation
-    let [convs] = await pool.query(
-      'SELECT id FROM conversations WHERE user_id = ?',
+    // Find or create conversation safely (avoid duplicate race)
+    await pool.query('INSERT IGNORE INTO conversations (user_id) VALUES (?)', [userId]);
+    const [convs] = await pool.query(
+      'SELECT id FROM conversations WHERE user_id = ? LIMIT 1',
       [userId]
     );
-
-    if (convs.length === 0) {
-      // Create conversation on first access
-      const [result] = await pool.query(
-        'INSERT INTO conversations (user_id) VALUES (?)',
-        [userId]
-      );
-      convs = [{ id: result.insertId }];
-    }
-
     const conversationId = convs[0].id;
 
     let query = `
@@ -41,16 +32,29 @@ async function getMessages(req, res) {
     `;
     const params = [conversationId];
 
-    if (before) {
+    const hasBefore = before !== undefined && before !== '';
+    const hasAfter = after !== undefined && after !== '';
+
+    if (hasBefore) {
+      const beforeId = Number.parseInt(before, 10);
+      if (!Number.isInteger(beforeId) || beforeId < 1) {
+        return sendError(res, 'Parameter before tidak valid', 400);
+      }
       query += ' AND m.id < ?';
-      params.push(parseInt(before, 10));
+      params.push(beforeId);
     }
-    if (after) {
+    if (hasAfter) {
+      const afterId = Number.parseInt(after, 10);
+      if (!Number.isInteger(afterId) || afterId < 1) {
+        return sendError(res, 'Parameter after tidak valid', 400);
+      }
       query += ' AND m.id > ?';
-      params.push(parseInt(after, 10));
+      params.push(afterId);
     }
 
-    query += ' ORDER BY m.id DESC LIMIT ?';
+    // Saat recovery (?after=lastId), urutkan ASC supaya pesan tertua yang terlewat tidak hilang
+    const ascending = hasAfter && !hasBefore;
+    query += ascending ? ' ORDER BY m.id ASC LIMIT ?' : ' ORDER BY m.id DESC LIMIT ?';
     params.push(limit);
 
     const [messages] = await pool.query(query, params);
@@ -94,11 +98,15 @@ async function getMessages(req, res) {
       dibuat_pada: m.dibuat_pada,
     }));
 
-    // Reverse to chronological order
-    formatted.reverse();
+    // Reverse only when queried DESC so output is always chronological
+    if (!ascending) formatted.reverse();
 
     return sendSuccess(res, 'Pesan berhasil dimuat', {
       conversation_id: conversationId,
+      admin_identity: {
+        nama: settingsMap.nama_admin_chat || 'Admin AbsensiQR',
+        foto_url: fotoAdminChatUrl,
+      },
       messages: formatted,
       has_more: messages.length === limit,
     });
@@ -127,7 +135,7 @@ async function uploadChatFile(req, res) {
     }
 
     const now = dayjs();
-    const folder = `chat/${now.format('YYYY')}/${now.format('MM')}`;
+    const folder = `chat/${req.user.id}/${now.format('YYYY')}/${now.format('MM')}`;
 
     const result = await uploadFile(buffer, folder, originalname, validation.detectedType || mimetype);
     if (result.error) {
@@ -153,7 +161,10 @@ async function uploadChatFile(req, res) {
 async function getAttachment(req, res) {
   try {
     const userId = req.user.id;
-    const messageId = parseInt(req.params.id, 10);
+    const messageId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(messageId) || messageId < 1) {
+      return sendError(res, 'Lampiran tidak ditemukan', 404);
+    }
 
     const [messages] = await pool.query(
       `SELECT m.lampiran, m.lampiran_nama, m.lampiran_tipe
@@ -168,7 +179,8 @@ async function getAttachment(req, res) {
     }
 
     const msg = messages[0];
-    const signedUrl = await getSignedUrl(msg.lampiran);
+    const isImage = typeof msg.lampiran_tipe === 'string' && msg.lampiran_tipe.startsWith('image/');
+    const signedUrl = await getSignedUrl(msg.lampiran, 600, isImage ? false : (msg.lampiran_nama || true));
 
     if (!signedUrl) {
       return sendError(res, 'Gagal membuat URL lampiran', 500);

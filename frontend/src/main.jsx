@@ -7,6 +7,7 @@ import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persist
 import App from './App.jsx';
 import './index.css';
 
+const THREE_MINUTES = 1000 * 60 * 3;
 const FIVE_MINUTES = 1000 * 60 * 5;
 
 let isRedirecting401 = false;
@@ -28,7 +29,7 @@ function handleUnauthorizedError(error) {
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: Infinity,
+      staleTime: THREE_MINUTES,
       gcTime: FIVE_MINUTES,
       retry: false,
       refetchOnWindowFocus: false,

@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Loader2, ArrowRight, AlertCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import { getAuthToken, getAuthUser, setAuthSession } from '../lib/auth';
@@ -17,6 +17,7 @@ const loginSchema = z.object({
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
 
@@ -54,6 +55,7 @@ export default function LoginPage() {
     onSuccess: (res) => {
       const { token, user } = res.data || {};
       if (token && user) {
+        queryClient.clear();
         setAuthSession(token, user);
         if (user.role === 'admin') {
           navigate('/admin', { replace: true });
@@ -337,28 +339,51 @@ export default function LoginPage() {
             </div>
           </form>
 
-          {/* Divider */}
-          <div className="relative my-7">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border" />
-            </div>
-          </div>
-
           {/* Helpdesk Note */}
-          <div className="mt-8 text-center pt-2 border-t border-border/60">
+          <div className="mt-7 text-center pt-5 border-t border-border">
             <p className="text-xs text-ink-muted">
               Lupa password ?{' '}
-              <span className="font-bold text-ink">Hubungi HRD/Admin Kantor</span>
+              <a
+                href="https://wa.me/62895603172431?text=Halo%20HRD%2FAdmin%2C%20saya%20lupa%20password%20akun%20AbsensiQR."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-ink no-underline transition-colors hover:text-sky focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky"
+              >
+                Hubungi HRD/Admin Kantor
+              </a>
             </p>
           </div>
         </div>
       </main>
 
       {/* Footer */}
-      <footer className="w-full py-5 px-6 text-center relative z-20">
-        <p className="text-xs text-ink-muted">
-          Hak Cipta &copy; {new Date().getFullYear()} Absensi QR &middot; Sistem Absensi Berbasis
-          GPS &amp; Scan QR
+      <footer className="w-full px-3 pb-6 pt-4 relative z-20 sm:px-6">
+        <p className="mx-auto flex max-w-3xl flex-row flex-nowrap items-center justify-center gap-x-1.5 whitespace-nowrap text-center text-[11px] leading-relaxed text-ink-muted sm:gap-x-2 sm:text-xs">
+          <span>
+            <span className="hidden sm:inline">Hak Cipta </span>&copy; 2026 Absensi QR
+          </span>
+          <span aria-hidden="true" className="hidden text-border-strong sm:inline">
+            &middot;
+          </span>
+          <span className="hidden sm:inline">Sistem Absensi Berbasis GPS &amp; Scan QR</span>
+          <span aria-hidden="true" className="text-border-strong">
+            &middot;
+          </span>
+          <Link
+            to="/kebijakan-privasi"
+            className="font-semibold text-ink-soft no-underline transition-colors hover:text-sky focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky"
+          >
+            Kebijakan Privasi
+          </Link>
+          <span aria-hidden="true" className="text-border-strong">
+            &middot;
+          </span>
+          <Link
+            to="/syarat-layanan"
+            className="font-semibold text-ink-soft no-underline transition-colors hover:text-sky focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky"
+          >
+            Syarat Layanan
+          </Link>
         </p>
       </footer>
     </div>

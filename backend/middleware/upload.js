@@ -9,7 +9,9 @@ const imageFilter = (req, file, cb) => {
   if (allowedMimes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Hanya file gambar JPG, PNG, atau WebP yang diterima'), false);
+    const err = new Error('Hanya file gambar JPG, PNG, atau WebP yang diterima');
+    err.statusCode = 400;
+    cb(err, false);
   }
 };
 
@@ -30,15 +32,17 @@ const attachmentFilter = (req, file, cb) => {
   if (allowedMimes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Jenis file tidak diizinkan'), false);
+    const err = new Error('Jenis file tidak diizinkan');
+    err.statusCode = 400;
+    cb(err, false);
   }
 };
 
-// Upload configurations
+// Upload configurations (batas atas 10 MB; batas foto_maks_mb 1-10 MB dicek di controller sesuai settings)
 const uploadFotoAbsen = multer({
   storage,
   fileFilter: imageFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB default, overridden by settings
+  limits: { fileSize: 10 * 1024 * 1024 },
 });
 
 const uploadFotoProfil = multer({

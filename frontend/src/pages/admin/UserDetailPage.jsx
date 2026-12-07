@@ -495,7 +495,7 @@ export default function UserDetailPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-border">
+        <div className="relative overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-surface-subtle text-ink-soft text-[12px] font-extrabold uppercase tracking-wider">
@@ -504,9 +504,7 @@ export default function UserDetailPage() {
                 <th className="py-3 px-4 font-extrabold">Tipe</th>
                 <th className="py-3 px-4 font-extrabold">Shift</th>
                 <th className="py-3 px-4 font-extrabold">Catatan</th>
-                <th className="py-3 px-4 text-right w-12">
-                  <span className="sr-only">Aksi</span>
-                </th>
+                <th scope="col" aria-label="Aksi" className="py-3 px-4 text-right w-12" />
               </tr>
             </thead>
             <tbody ref={excBodyRef} className="divide-y divide-[#EDF1FB] text-[14px] text-ink font-semibold">
@@ -586,7 +584,7 @@ export default function UserDetailPage() {
             Riwayat absen terakhir
           </h3>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-border">
+        <div className="relative overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-surface-subtle text-ink-soft text-[12px] font-extrabold uppercase tracking-wider">
@@ -730,8 +728,8 @@ export default function UserDetailPage() {
             <div className="flex items-start gap-2.5 px-1 text-ink-muted text-[13px] leading-snug">
               <Info className="w-[18px] h-[18px] text-sky shrink-0 mt-0.5" />
               <span>
-                Semua sesi login aktif {user.nama} telah diakhiri secara otomatis, dan karyawan
-                diwajibkan mengganti password baru saat login berikutnya.
+                Semua sesi login aktif {user.nama} telah diakhiri secara otomatis. Karyawan dapat
+                langsung login menggunakan password sementara ini.
               </span>
             </div>
 
@@ -991,11 +989,11 @@ export default function UserDetailPage() {
                       className="tabular-nums w-full h-[52px] rounded-2xl border-2 border-border bg-white px-4 pr-10 text-[15px] font-medium text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-sky/40 transition-all appearance-none cursor-pointer"
                     >
                       <option value="">
-                        {user.nama_shift
+                        {user.shift?.nama
                           ? `${formatShiftLabel(
-                              user.nama_shift,
-                              user.jam_masuk,
-                              user.jam_pulang
+                              user.shift.nama,
+                              user.shift.jam_masuk,
+                              user.shift.jam_pulang
                             )} — Shift default`
                           : 'Default Shift'}
                       </option>
@@ -1184,11 +1182,11 @@ export default function UserDetailPage() {
                     className="tabular-nums w-full h-[52px] rounded-2xl border-2 border-border bg-white px-4 pr-10 text-[15px] font-medium text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-sky/40 transition-all appearance-none cursor-pointer"
                   >
                     <option value="">
-                      {user.nama_shift
+                      {user.shift?.nama
                         ? `${formatShiftLabel(
-                            user.nama_shift,
-                            user.jam_masuk,
-                            user.jam_pulang
+                            user.shift.nama,
+                            user.shift.jam_masuk,
+                            user.shift.jam_pulang
                           )} — Shift default`
                         : 'Default Shift'}
                     </option>

@@ -78,15 +78,28 @@ async function validateFileType(buffer, declaredMime) {
 
   // Check if detected type is in allowed list
   if (!ALLOWED_ATTACHMENT_TYPES.includes(detectedMime)) {
-    // Special case: Office files are detected as zip
+    // Legacy Office formats (.doc, .xls, .ppt) are detected as OLE Compound File Binary (application/x-cfb)
+    if (detectedMime === 'application/x-cfb') {
+      const legacyOfficeTypes = [
+        'application/msword',
+        'application/vnd.ms-excel',
+        'application/vnd.ms-powerpoint',
+      ];
+      if (legacyOfficeTypes.includes(declaredMime)) {
+        return { valid: true, detectedType: declaredMime, message: 'OK' };
+      }
+    }
+
+    // Modern OOXML Office files (.docx, .xlsx, .pptx) may occasionally detect as application/zip:
+    // verify OOXML manifest marker "[Content_Types].xml" so plain .zip archives cannot bypass the ban.
     if (detectedMime === 'application/zip') {
       const officeTypes = [
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       ];
-      if (officeTypes.includes(declaredMime)) {
-        // Trust declared MIME for Office docs that are detected as ZIP
+      const hasOoxmlManifest = buffer.includes(Buffer.from('[Content_Types].xml'));
+      if (officeTypes.includes(declaredMime) && hasOoxmlManifest) {
         return { valid: true, detectedType: declaredMime, message: 'OK' };
       }
     }

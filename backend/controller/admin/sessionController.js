@@ -1,7 +1,7 @@
 const pool = require('../../config/database');
 const { sendSuccess, sendError } = require('../../utils/response');
 const { sesiTerbuka } = require('../../utils/attendance');
-const { getNow } = require('../../utils/helpers');
+const { logAudit } = require('../../utils/audit');
 
 /**
  * GET /api/admin/session
@@ -28,19 +28,12 @@ const getSessionStatus = async (req, res) => {
       let sessionData = null;
 
       if (sesi.terbuka && sesi.session) {
-        // Get who opened it
         const [admins] = await pool.query(
           'SELECT id, nama FROM users WHERE id = ?',
           [sesi.session.dibuka_oleh]
         );
 
         const dibukaPada = sesi.session.dibuka_pada;
-        const now = getNow();
-        const expiresAt = getNow()
-          .set('year', dibukaPada.getFullYear ? dibukaPada.getFullYear() : now.year())
-          .toDate();
-
-        // Calculate remaining time in seconds
         const expireTime = new Date(dibukaPada).getTime() + durasiMenit * 60 * 1000;
         const sisaDetik = Math.max(0, Math.floor((expireTime - Date.now()) / 1000));
 
@@ -52,6 +45,27 @@ const getSessionStatus = async (req, res) => {
           sisa_menit: Math.ceil(sisaDetik / 60),
           durasi_menit: durasiMenit,
         };
+      } else {
+        const [lastRows] = await pool.query(
+          `SELECT as2.id, as2.dibuka_pada, as2.ditutup_pada, as2.aktif, u.nama AS dibuka_oleh_nama
+           FROM attendance_sessions as2
+           LEFT JOIN users u ON as2.dibuka_oleh = u.id
+           WHERE as2.lokasi_id = ?
+           ORDER BY as2.id DESC
+           LIMIT 1`,
+          [lokasi.id]
+        );
+        if (lastRows.length > 0) {
+          const last = lastRows[0];
+          const autoClosedAt = new Date(new Date(last.dibuka_pada).getTime() + durasiMenit * 60 * 1000);
+          sessionData = {
+            id: last.id,
+            dibuka_pada: last.dibuka_pada,
+            ditutup_pada: last.ditutup_pada || autoClosedAt,
+            ditutup_otomatis: !last.ditutup_pada,
+            dibuka_oleh_nama: last.dibuka_oleh_nama || null,
+          };
+        }
       }
 
       results.push({
@@ -98,34 +112,49 @@ const openSession = async (req, res) => {
     );
     const durasiMenit = settings.length > 0 ? parseInt(settings[0].nilai, 10) : 180;
 
-    // Check if there's an active session
-    const [activeSessions] = await pool.query(
-      'SELECT id, dibuka_pada FROM attendance_sessions WHERE lokasi_id = ? AND aktif = 1',
-      [lokasi_id]
-    );
+    // Use a transaction to close expired session and insert new session atomically
+    const conn = await pool.getConnection();
+    let insertedId;
+    try {
+      await conn.beginTransaction();
 
-    if (activeSessions.length > 0) {
-      const session = activeSessions[0];
-      const expireTime = new Date(session.dibuka_pada).getTime() + durasiMenit * 60 * 1000;
+      const [activeSessions] = await conn.query(
+        'SELECT id, dibuka_pada FROM attendance_sessions WHERE lokasi_id = ? AND aktif = 1 FOR UPDATE',
+        [lokasi_id]
+      );
 
-      if (Date.now() > expireTime) {
-        // Session expired but still marked active, close it
-        await pool.query(
-          'UPDATE attendance_sessions SET aktif = 0, ditutup_pada = NOW() WHERE id = ?',
-          [session.id]
-        );
-      } else {
-        // Session still active
-        return sendError(res, 'Sesi absensi masih aktif untuk lokasi ini', 400);
+      if (activeSessions.length > 0) {
+        const session = activeSessions[0];
+        const expireTime = new Date(session.dibuka_pada).getTime() + durasiMenit * 60 * 1000;
+
+        if (Date.now() > expireTime) {
+          await conn.query(
+            'UPDATE attendance_sessions SET aktif = 0, ditutup_pada = NOW() WHERE id = ?',
+            [session.id]
+          );
+        } else {
+          await conn.rollback();
+          return sendError(res, 'Sesi absensi masih aktif untuk lokasi ini', 400);
+        }
       }
-    }
 
-    // Create new session
-    const [result] = await pool.query(
-      `INSERT INTO attendance_sessions (lokasi_id, dibuka_oleh, dibuka_pada, aktif)
-       VALUES (?, ?, NOW(), 1)`,
-      [lokasi_id, req.user.id]
-    );
+      const [result] = await conn.query(
+        `INSERT INTO attendance_sessions (lokasi_id, dibuka_oleh, dibuka_pada, aktif)
+         VALUES (?, ?, NOW(), 1)`,
+        [lokasi_id, req.user.id]
+      );
+      insertedId = result.insertId;
+
+      await conn.commit();
+    } catch (txErr) {
+      await conn.rollback();
+      if (txErr.code === 'ER_DUP_ENTRY') {
+        return sendError(res, 'Sesi absensi masih aktif untuk lokasi ini', 409);
+      }
+      throw txErr;
+    } finally {
+      conn.release();
+    }
 
     // Fetch the created session
     const [newSession] = await pool.query(
@@ -135,8 +164,23 @@ const openSession = async (req, res) => {
        JOIN users u ON as2.dibuka_oleh = u.id
        JOIN locations l ON as2.lokasi_id = l.id
        WHERE as2.id = ?`,
-      [result.insertId]
+      [insertedId]
     );
+
+    await logAudit(req.user.id, 'BUKA_SESI', 'attendance_sessions', insertedId, null, {
+      lokasi_id,
+      durasi_menit: durasiMenit,
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admins').emit('session:updated', {
+        lokasi_id,
+        terbuka: true,
+        session: newSession[0],
+        durasi_menit: durasiMenit,
+      });
+    }
 
     return sendSuccess(res, 'Sesi absensi berhasil dibuka', {
       session: newSession[0],
@@ -171,6 +215,16 @@ const closeSession = async (req, res) => {
       'UPDATE attendance_sessions SET aktif = 0, ditutup_pada = NOW() WHERE lokasi_id = ? AND aktif = 1',
       [lokasi_id]
     );
+
+    await logAudit(req.user.id, 'TUTUP_SESI', 'attendance_sessions', activeSessions[0].id, { aktif: 1 }, { aktif: 0 });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admins').emit('session:updated', {
+        lokasi_id,
+        terbuka: false,
+      });
+    }
 
     return sendSuccess(res, 'Sesi absensi berhasil ditutup');
   } catch (error) {

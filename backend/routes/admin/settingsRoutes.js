@@ -1,10 +1,6 @@
 const router = require('express').Router();
-const authenticate = require('../../middleware/authenticate');
-const adminOnly = require('../../middleware/adminOnly');
 const { uploadFotoProfil } = require('../../middleware/upload');
 const settingsController = require('../../controller/admin/settingsController');
-
-router.use(authenticate, adminOnly);
 
 router.get('/settings', settingsController.getSettings);
 router.put('/settings', settingsController.updateSettings);

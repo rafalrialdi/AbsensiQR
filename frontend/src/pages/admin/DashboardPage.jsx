@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Lock,
   Unlock,
@@ -23,6 +23,7 @@ import { api } from '../../lib/api';
 import { StatusBadge } from '../../components/StatusBadge';
 import { DashboardSkeleton } from '../../components/SkeletonLoader';
 import { AnimatedCounter } from '../../components/AnimatedCounter';
+import { DashboardGrafikSection } from '../../components/dashboard/DashboardGrafikSection';
 import { useRowAnimation } from '../../hooks/useRowAnimation';
 
 const AVATAR_PALETTES = [
@@ -43,9 +44,11 @@ function formatDuration(totalSeconds) {
 }
 
 export default function DashboardPage() {
+  const queryClient = useQueryClient();
   const [belumPage, setBelumPage] = useState(1);
   const [masukPage, setMasukPage] = useState(1);
   const [countdown, setCountdown] = useState(0);
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
   const [modalState, setModalState] = useState({
     open: false,
     mode: 'manual', // 'manual' | 'leave'
@@ -62,6 +65,7 @@ export default function DashboardPage() {
 
   const masukBodyRef = useRef(null);
   const belumListRef = useRef(null);
+  const toastTimerRef = useRef(null);
 
   const { data: dashRes, isLoading } = useQuery({
     queryKey: ['admin', 'dashboard', belumPage],
@@ -80,7 +84,7 @@ export default function DashboardPage() {
 
   const dashboard = dashRes?.data || {};
   const ringkasan = dashboard.ringkasan || {};
-  const absenMasuk = dashboard.absen_masuk || [];
+  const absenMasuk = useMemo(() => dashRes?.data?.absen_masuk || [], [dashRes?.data?.absen_masuk]);
   const belumAbsen = dashboard.belum_absen || { data: [], total: 0, page: 1, total_pages: 1 };
 
   const sessions = sessionRes?.data?.locations || [];
@@ -100,16 +104,40 @@ export default function DashboardPage() {
   }, [activeLocation?.session?.sisa_detik, isSessionOpen]);
 
   useEffect(() => {
-    if (!isSessionOpen || countdown <= 0) return;
+    if (!isSessionOpen) return undefined;
     const timer = setInterval(() => {
-      setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          queryClient.invalidateQueries({ queryKey: ['admin', 'session'] });
+          queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => clearInterval(timer);
-  }, [isSessionOpen, countdown]);
+  }, [isSessionOpen, queryClient]);
+
+  useEffect(() => {
+    if (!modalState.open && !closeConfirmOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (closeConfirmOpen && !closeSessionMut.isPending) setCloseConfirmOpen(false);
+        else if (modalState.open && !manualMut.isPending) {
+          setModalState({ open: false, mode: 'manual', user: null });
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [modalState.open, closeConfirmOpen]);
+
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
   const showToast = useCallback((msg) => {
+    clearTimeout(toastTimerRef.current);
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 3500);
+    toastTimerRef.current = setTimeout(() => setToastMsg(''), 3500);
   }, []);
 
   const openSessionMut = useMutation({
@@ -117,13 +145,21 @@ export default function DashboardPage() {
       api('/admin/session/open', { method: 'POST', body: { lokasi_id } }),
     meta: { invalidates: [['admin', 'session'], ['admin', 'dashboard']] },
     onSuccess: () => showToast('Sesi absensi berhasil dibuka'),
+    onError: (err) => showToast(err?.message || 'Gagal membuka sesi absensi'),
   });
 
   const closeSessionMut = useMutation({
     mutationFn: (lokasi_id) =>
       api('/admin/session/close', { method: 'POST', body: { lokasi_id } }),
     meta: { invalidates: [['admin', 'session'], ['admin', 'dashboard']] },
-    onSuccess: () => showToast('Sesi absensi berhasil ditutup'),
+    onSuccess: () => {
+      setCloseConfirmOpen(false);
+      showToast('Sesi absensi berhasil ditutup');
+    },
+    onError: (err) => {
+      setCloseConfirmOpen(false);
+      showToast(err?.message || 'Gagal menutup sesi absensi');
+    },
   });
 
   const manualMut = useMutation({
@@ -183,6 +219,16 @@ export default function DashboardPage() {
   // Client-side pagination for absen_masuk (6 rows/page)
   const masukLimit = 6;
   const masukTotalPages = Math.max(1, Math.ceil(absenMasuk.length / masukLimit));
+  const belumTotalPages = Math.max(1, belumAbsen.total_pages || 1);
+
+  useEffect(() => {
+    if (masukPage > masukTotalPages) setMasukPage(masukTotalPages);
+  }, [masukPage, masukTotalPages]);
+
+  useEffect(() => {
+    if (belumPage > belumTotalPages) setBelumPage(belumTotalPages);
+  }, [belumPage, belumTotalPages]);
+
   const paginatedMasuk = useMemo(() => {
     const start = (masukPage - 1) * masukLimit;
     return absenMasuk.slice(start, start + masukLimit);
@@ -283,7 +329,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 disabled={closeSessionMut.isPending || !activeLocId}
-                onClick={() => closeSessionMut.mutate(activeLocId)}
+                onClick={() => setCloseConfirmOpen(true)}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-status-alpha-bg text-status-alpha-text text-sm font-extrabold shadow-[0_2px_0_rgba(163,32,22,0.2)] hover:bg-tomato hover:text-white active:translate-y-[2px] transition-all cursor-pointer"
               >
                 {closeSessionMut.isPending ? (
@@ -414,6 +460,9 @@ export default function DashboardPage() {
           </div>
         </div>
       </section>
+
+      {/* Tiga grafik: garis (baris sendiri), lalu bar + donut (50/50) */}
+      <DashboardGrafikSection />
 
       {/* Two Panels */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
@@ -733,6 +782,8 @@ export default function DashboardPage() {
             : [
                 { value: 'Hadir', dot: 'bg-mint' },
                 { value: 'Terlambat', dot: 'bg-saffron' },
+                { value: 'Izin', dot: 'bg-sky' },
+                { value: 'Sakit', dot: 'bg-lilac' },
               ];
 
         return (
@@ -946,6 +997,48 @@ export default function DashboardPage() {
           </div>
         );
       })()}
+
+      {/* Dialog Konfirmasi Tutup Sesi */}
+      {closeConfirmOpen && (
+        <div
+          data-lenis-prevent
+          className="fixed inset-0 z-[75] bg-ink/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Konfirmasi tutup sesi absensi"
+            className="bg-surface rounded-[24px] max-w-md w-full p-6 border border-border shadow-[0_24px_48px_-24px_rgba(14,26,68,0.35)]"
+          >
+            <h3 className="font-display font-extrabold text-xl text-ink">
+              Tutup Sesi Absensi?
+            </h3>
+            <p className="text-sm font-medium text-ink-soft mt-2 leading-relaxed">
+              Karyawan di <strong className="text-ink">{activeLocName || 'lokasi ini'}</strong> tidak
+              akan bisa memindai QR sampai sesi dibuka kembali.
+            </p>
+            <div className="flex items-center justify-end gap-2.5 mt-6">
+              <button
+                type="button"
+                disabled={closeSessionMut.isPending}
+                onClick={() => setCloseConfirmOpen(false)}
+                className="px-5 py-2.5 rounded-full bg-surface border border-border text-sm font-bold text-ink hover:bg-surface-subtle cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={closeSessionMut.isPending}
+                onClick={() => closeSessionMut.mutate(activeLocId)}
+                className="px-5 py-2.5 rounded-full bg-tomato text-white text-sm font-extrabold shadow-(--shadow-btn) hover:opacity-90 inline-flex items-center gap-2 cursor-pointer"
+              >
+                {closeSessionMut.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Ya, Tutup Sesi</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

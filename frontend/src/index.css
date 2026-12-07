@@ -96,6 +96,14 @@
   background-size: 14px 14px;
 }
 
+/* Sidebar admin mengambang: konten utama bergeser hanya saat sidebar dipin,
+   bukan saat pratinjau hover, supaya layout tidak melompat. */
+@media (min-width: 1024px) {
+  .admin-main-offset {
+    padding-left: var(--admin-sidebar-offset);
+  }
+}
+
 /* Loading state untuk non-GET buttons sesuai frontend.md */
 button:disabled,
 button[aria-busy="true"] {
@@ -129,6 +137,17 @@ button[aria-busy="true"] {
   100% { background-position: -200% 0; }
 }
 
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
@@ -141,5 +160,141 @@ button[aria-busy="true"] {
   }
   body {
     background: #ffffff !important;
+    color: #000000 !important;
   }
+
+  /* Stiker QR tercetak penuh di tengah halaman */
+  #qr-card-section {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    width: 100% !important;
+    padding: 2rem !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  #qr-sticker-box {
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  #qr-svg-wrapper {
+    width: 320px !important;
+    height: 320px !important;
+    padding: 0 !important;
+  }
+
+  #qr-svg-wrapper img {
+    width: 320px !important;
+    height: 320px !important;
+  }
+
+  #qr-name-display {
+    font-size: 28px !important;
+    margin-top: 1.5rem !important;
+  }
+}
+
+/* ---------- Kalender absensi (react-day-picker) ---------- */
+.attendance-calendar {
+  --rdp-cell-size: 40px;
+  --rdp-accent-color: #0e1a44;
+  --rdp-accent-background-color: #0e1a44;
+  --rdp-day-width: 40px;
+  --rdp-day-height: 40px;
+  --rdp-day_button-width: 38px;
+  --rdp-day_button-height: 38px;
+  --rdp-day_button-border-radius: 9999px;
+  --rdp-nav-height: 2.5rem;
+  font-family: "Figtree", system-ui, sans-serif;
+  color: #0e1a44;
+  margin: 0 auto;
+}
+
+.attendance-calendar .rdp-months {
+  justify-content: center;
+}
+
+.attendance-calendar .rdp-month_caption {
+  font-family: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 15px;
+  color: #0e1a44;
+  padding-bottom: 6px;
+  justify-content: center;
+}
+
+.attendance-calendar .rdp-weekday {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5f6c92;
+  opacity: 1;
+}
+
+.attendance-calendar .rdp-day {
+  padding: 1px;
+}
+
+.attendance-calendar .rdp-day_button {
+  position: relative;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0e1a44;
+  border: 1.5px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.attendance-calendar .rdp-day_button:hover:not(:disabled) {
+  background-color: #f2f5fd;
+  border-color: #dce3f5;
+}
+
+.attendance-calendar .rdp-today:not(.rdp-selected) .rdp-day_button {
+  border-color: #4a90f0;
+  color: #1c4e9e;
+  font-weight: 800;
+}
+
+.attendance-calendar .rdp-selected .rdp-day_button {
+  background-color: #0e1a44;
+  color: #ffffff;
+  border-color: #0e1a44;
+  font-weight: 800;
+}
+
+.attendance-calendar .rdp-selected .rdp-day_button:hover {
+  background-color: #0e1a44;
+  color: #ffffff;
+}
+
+.attendance-calendar .rdp-outside {
+  opacity: 0.35;
+}
+
+.attendance-calendar .rdp-disabled {
+  opacity: 0.4;
+}
+
+.attendance-calendar-dot {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+}
+
+.attendance-calendar .rdp-selected .attendance-calendar-dot {
+  box-shadow: 0 0 0 1.5px #ffffff;
 }

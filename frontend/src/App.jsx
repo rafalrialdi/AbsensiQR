@@ -4,6 +4,12 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { DashboardSkeleton } from './components/SkeletonLoader';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const PrivacyPolicyPage = lazy(() =>
+  import('./pages/LegalPage').then((module) => ({ default: module.PrivacyPolicyPage }))
+);
+const TermsOfServicePage = lazy(() =>
+  import('./pages/LegalPage').then((module) => ({ default: module.TermsOfServicePage }))
+);
 const AdminLayout = lazy(() => import('./components/AdminLayout'));
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
 const RekapPage = lazy(() => import('./pages/admin/RekapPage'));
@@ -17,7 +23,10 @@ const ShiftsPage = lazy(() => import('./pages/admin/ShiftsPage'));
 const HolidaysPage = lazy(() => import('./pages/admin/HolidaysPage'));
 const SettingsGeneralPage = lazy(() => import('./pages/admin/SettingsGeneralPage'));
 const AccountPage = lazy(() => import('./pages/admin/AccountPage'));
-const UserPlaceholderPage = lazy(() => import('./pages/UserPlaceholderPage'));
+const UserLayout = lazy(() => import('./components/UserLayout'));
+const AttendancePage = lazy(() => import('./pages/user/AttendancePage'));
+const UserChatPage = lazy(() => import('./pages/user/ChatPage'));
+const UserSettingPage = lazy(() => import('./pages/user/SettingPage'));
 
 function PageFallback() {
   return (
@@ -37,7 +46,13 @@ export default function App() {
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/absensi" element={<UserPlaceholderPage />} />
+          <Route path="/kebijakan-privasi" element={<PrivacyPolicyPage />} />
+          <Route path="/syarat-layanan" element={<TermsOfServicePage />} />
+          <Route element={<UserLayout />}>
+            <Route path="/absensi" element={<AttendancePage />} />
+            <Route path="/chat" element={<UserChatPage />} />
+            <Route path="/setting" element={<UserSettingPage />} />
+          </Route>
 
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<DashboardPage />} />

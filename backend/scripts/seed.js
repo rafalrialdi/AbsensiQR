@@ -78,15 +78,14 @@ async function seed() {
       const passwordHash = await bcrypt.hash(adminData.password, 12);
 
       await connection.query(
-        `INSERT INTO users (nama, nip_email, password_hash, role, wajib_ganti_password)
-         VALUES (?, ?, ?, ?, 1)`,
+        `INSERT INTO users (nama, nip_email, password_hash, role)
+         VALUES (?, ?, ?, ?)`,
         [adminData.nama, adminData.nip_email, passwordHash, adminData.role]
       );
 
       console.log('👤 Admin created:');
       console.log(`   NIP/Email : ${adminData.nip_email}`);
-      console.log(`   Password  : ${adminData.password}`);
-      console.log(`   ⚠️  Ganti password setelah login pertama!\n`);
+      console.log(`   Password  : ${adminData.password}\n`);
     }
 
     // 3. Create a test user
@@ -118,10 +117,10 @@ async function seed() {
       const shiftId = shifts.length > 0 ? shifts[0].id : null;
 
       await connection.query(
-        `INSERT INTO users (nama, nip_email, password_hash, role, wajib_ganti_password,
+        `INSERT INTO users (nama, nip_email, password_hash, role,
          nik, jabatan, departemen, penempatan, atasan_langsung,
          tanggal_mulai, hari_kerja, shift_default_id)
-         VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, CURDATE(), ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?, ?)`,
         [
           userData.nama, userData.nip_email, passwordHash, userData.role,
           userData.nik, userData.jabatan, userData.departemen,

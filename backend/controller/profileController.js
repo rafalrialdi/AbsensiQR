@@ -45,7 +45,7 @@ const changePassword = async (req, res) => {
     const salt = await bcrypt.genSalt(12);
     const newPasswordHash = await bcrypt.hash(password_baru, salt);
 
-    // Update password, reset wajib_ganti_password, increment token_version
+    // Update password, clear wajib_ganti_password, and increment token_version
     const newTokenVersion = user.token_version + 1;
     await pool.query(
       `UPDATE users 
@@ -91,14 +91,13 @@ const changeFoto = async (req, res) => {
       return sendError(res, validation.message, 400);
     }
 
-    // Process image with sharp: resize to 400x400, remove EXIF
+    // Process image with sharp: auto-rotate from EXIF, resize to 400x400, strip EXIF by default
     const processedBuffer = await sharp(req.file.buffer)
+      .rotate()
       .resize(400, 400, {
         fit: 'cover',
         position: 'center',
       })
-      .rotate() // auto-rotate based on EXIF then strip it
-      .withMetadata({ orientation: undefined })
       .jpeg({ quality: 85 })
       .toBuffer();
 
@@ -126,21 +125,20 @@ const changeFoto = async (req, res) => {
     }
     const uploadPath = uploadResult.path;
 
-    // Delete old photo from Supabase if exists
+    // Update users.foto_profil with new path before deleting old file
+    await pool.query(
+      'UPDATE users SET foto_profil = ?, diubah_pada = NOW() WHERE id = ?',
+      [uploadPath, userId]
+    );
+
+    // Delete old photo from Supabase if exists (after DB update succeeds)
     if (oldFotoPath) {
       try {
         await deleteFile(oldFotoPath);
       } catch (err) {
         console.error('Error deleting old foto:', err);
-        // Non-critical: continue even if delete fails
       }
     }
-
-    // Update users.foto_profil with new path
-    await pool.query(
-      'UPDATE users SET foto_profil = ?, diubah_pada = NOW() WHERE id = ?',
-      [uploadPath, userId]
-    );
 
     // Get signed URL for the new photo
     const fotoUrl = await getSignedUrl(uploadPath);

@@ -1,11 +1,12 @@
 import React, { useState, useCallback } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { KeyRound, Upload, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '../../lib/api';
 import { getAuthUser, setAuthSession, getAuthToken } from '../../lib/auth';
+import { reconnectSocket } from '../../lib/socket';
 
 // Sesuai AGENTS.md & PRD: Zod ubah password minimal 8 karakter
 const passwordSchema = z
@@ -17,12 +18,18 @@ const passwordSchema = z
   .refine((data) => data.password_baru === data.konfirmasi_password, {
     message: 'Konfirmasi password tidak cocok dengan password baru',
     path: ['konfirmasi_password'],
+  })
+  .refine((data) => data.password_baru !== data.password_lama, {
+    message: 'Password baru tidak boleh sama dengan password lama',
+    path: ['password_baru'],
   });
 
 export default function AccountPage() {
+  const queryClient = useQueryClient();
   const [pwSuccess, setPwSuccess] = useState('');
   const [pwError, setPwError] = useState('');
   const [fotoToast, setFotoToast] = useState('');
+  const [fotoError, setFotoError] = useState('');
 
   const { data: meRes } = useQuery({
     queryKey: ['auth', 'me'],
@@ -47,7 +54,14 @@ export default function AccountPage() {
 
   const pwMut = useMutation({
     mutationFn: (payload) => api('/me/password', { method: 'PUT', body: payload }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      const token = res?.data?.token;
+      if (token) {
+        const cached = getAuthUser() || {};
+        setAuthSession(token, cached);
+        reconnectSocket();
+      }
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
       reset();
       setPwError('');
       setPwSuccess('Password berhasil diperbarui');
@@ -71,8 +85,13 @@ export default function AccountPage() {
       if (token && res?.data?.foto_profil_url) {
         setAuthSession(token, { ...user, foto_profil_url: res.data.foto_profil_url });
       }
+      setFotoError('');
       setFotoToast('Foto profil berhasil diperbarui');
       setTimeout(() => setFotoToast(''), 3500);
+    },
+    onError: (err) => {
+      setFotoToast('');
+      setFotoError(err?.message || 'Gagal memperbarui foto profil');
     },
   });
 
@@ -93,7 +112,8 @@ export default function AccountPage() {
     .toUpperCase();
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Foto Profil Card */}
       <div className="lg:col-span-5 bg-surface rounded-3xl p-6 shadow-(--shadow-card) flex flex-col items-center text-center gap-4">
         {user.foto_profil_url ? (
@@ -117,21 +137,43 @@ export default function AccountPage() {
             {fotoToast}
           </div>
         )}
+        {fotoError && (
+          <div role="alert" className="px-3 py-1.5 rounded-2xl bg-status-alpha-bg text-status-alpha-text text-xs font-bold">
+            {fotoError}
+          </div>
+        )}
 
-        <label className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-subtle border border-border text-xs font-extrabold text-ink hover:bg-border/50 cursor-pointer">
+        <label
+          aria-busy={fotoMut.isPending}
+          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-subtle border border-border text-xs font-extrabold text-ink hover:bg-border/50 ${
+            fotoMut.isPending ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+          }`}
+        >
           {fotoMut.isPending ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
             <Upload className="w-4 h-4" />
           )}
-          <span>Ubah Foto Profil</span>
+          <span>{fotoMut.isPending ? 'Mengunggah...' : 'Ubah Foto Profil'}</span>
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
+            disabled={fotoMut.isPending}
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) fotoMut.mutate(file);
+              e.target.value = '';
+              if (!file) return;
+              if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                setFotoError('Format foto harus JPG, PNG, atau WEBP.');
+                return;
+              }
+              if (file.size > 2 * 1024 * 1024) {
+                setFotoError('Ukuran foto maksimal 2 MB.');
+                return;
+              }
+              setFotoError('');
+              fotoMut.mutate(file);
             }}
           />
         </label>
@@ -216,7 +258,8 @@ export default function AccountPage() {
             <button
               type="submit"
               disabled={pwMut.isPending}
-              className="px-6 py-2.5 rounded-full bg-ink text-white text-sm font-extrabold shadow-(--shadow-btn) hover:bg-ink-soft inline-flex items-center gap-2 cursor-pointer"
+              aria-busy={pwMut.isPending}
+              className="px-6 py-2.5 rounded-full bg-ink text-white text-sm font-extrabold shadow-(--shadow-btn) hover:bg-ink-soft inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {pwMut.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>Simpan Password</span>
@@ -224,6 +267,7 @@ export default function AccountPage() {
           </div>
         </form>
       </div>
+    </div>
     </div>
   );
 }

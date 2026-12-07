@@ -23,6 +23,13 @@ export function getSocket() {
   return socketInstance;
 }
 
+export function reconnectSocket() {
+  const token = getAuthToken();
+  if (!token || !socketInstance) return;
+  socketInstance.auth = { token };
+  socketInstance.disconnect().connect();
+}
+
 export function disconnectSocket() {
   if (socketInstance) {
     socketInstance.disconnect();

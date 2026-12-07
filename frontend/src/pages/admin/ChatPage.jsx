@@ -26,6 +26,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { getAuthUser } from '../../lib/auth';
 import { getSocket } from '../../lib/socket';
 import { TableSkeleton } from '../../components/SkeletonLoader';
 import { useRowAnimation } from '../../hooks/useRowAnimation';
@@ -272,6 +273,9 @@ export default function ChatPage() {
   const cameraInputRef = useRef(null);
   const convListRef = useRef(null);
   const msgListRef = useRef(null);
+  // Apakah pengguna sedang menempel di dasar stream. Kalau tidak (sedang membaca riwayat),
+  // pesan baru tidak boleh menarik posisi scroll.
+  const stickToBottomRef = useRef(true);
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
@@ -532,23 +536,61 @@ export default function ChatPage() {
     enabled: Boolean(selectedConv?.id) && !loadingMsgs,
   });
 
-  // Mark as read & scroll to bottom when conversation opens or new messages arrive
+  // Stream pesan adalah scroll container-nya sendiri di semua ukuran layar
+  // (`flex-1 min-h-0 overflow-y-auto`), sedangkan root layout memakai
+  // `h-[100dvh] overflow-hidden` saat percakapan dibuka sehingga window tidak
+  // pernah bisa di-scroll. Karena itu `window.scrollTo` tidak berefek apa pun:
+  // percakapan panjang selalu terbuka di pesan paling lama dan terasa
+  // "lompat ke atas" saat mulai digulir.
+  const pinRafRef = useRef(0);
+
+  const pinToBottom = useCallback(() => {
+    if (!msgListRef.current) return;
+    cancelAnimationFrame(pinRafRef.current);
+    const startedAt = performance.now();
+    const step = () => {
+      const el = msgListRef.current;
+      if (!el) return;
+      // Hanya ikut ke dasar selama pengguna memang menempel di dasar
+      // (jangan tarik posisi saat sedang membaca riwayat).
+      if (stickToBottomRef.current) el.scrollTop = el.scrollHeight;
+      // Beberapa frame pertama menutup celah tinggi yang berubah karena font,
+      // gambar, dan animasi masuk pesan (GSAP).
+      if (performance.now() - startedAt < 600) {
+        pinRafRef.current = requestAnimationFrame(step);
+      }
+    };
+    pinRafRef.current = requestAnimationFrame(step);
+  }, []);
+
+  const handleStreamScroll = useCallback(() => {
+    const el = msgListRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = distance < 48;
+  }, []);
+
+  useEffect(() => () => cancelAnimationFrame(pinRafRef.current), []);
+
+  // Tandai sudah dibaca + mulai dari pesan terbaru setiap kali percakapan dibuka
+  // atau datanya selesai dimuat.
   useEffect(() => {
     if (!selectedConv?.id) return;
     const socket = getSocket();
     if (socket) {
       socket.emit('message:read', { conversation_id: selectedConv.id });
     }
-    const el = msgListRef.current;
-    if (!el) return;
-    // Desktop: the stream is its own scroll container.
-    // Mobile: the page scrolls, so jump the window instead.
-    if (window.matchMedia('(min-width: 768px)').matches) {
-      el.scrollTop = el.scrollHeight;
-    } else {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'auto' });
-    }
-  }, [selectedConv?.id, visibleMessages.length]);
+    if (loadingMsgs) return;
+    stickToBottomRef.current = true;
+    pinToBottom();
+  }, [selectedConv?.id, loadingMsgs, pinToBottom]);
+
+  // Pesan baru hanya menarik scroll bila pengguna sedang menempel di dasar.
+  useEffect(() => {
+    if (!selectedConv?.id || loadingMsgs) return;
+    if (!stickToBottomRef.current) return;
+    pinToBottom();
+  }, [selectedConv?.id, loadingMsgs, visibleMessages.length, pinToBottom]);
 
   useEffect(() => {
     window.dispatchEvent(
@@ -620,7 +662,7 @@ export default function ChatPage() {
         client_id,
         conversation_id: selectedConv.id,
         pengirim_role: 'admin',
-        pengirim_nama: 'Admin Utama',
+        pengirim_nama: getAuthUser()?.nama || 'Admin',
         isi: payload.isi ?? null,
         lampiran: null,
         lampiran_path: payload.lampiran ?? null,
@@ -907,6 +949,9 @@ export default function ChatPage() {
 
         <div
           ref={convListRef}
+          // Sama seperti area pesan: daftar ini juga scroll container bersarang yang
+          // isinya berubah (pencarian/filter), jadi jangan biarkan Lenis mengadopsinya.
+          data-lenis-prevent
           className={`${selectedConv ? 'flex-1 min-h-0' : 'flex-none md:flex-1 md:min-h-0'} px-3 pb-8 md:px-0 md:pb-0 overflow-visible md:overflow-y-auto md:overflow-x-hidden no-scrollbar space-y-1.5 md:space-y-0 md:divide-y md:divide-border/60`}
         >
           {conversations.length === 0 ? (
@@ -1147,6 +1192,13 @@ export default function ChatPage() {
             {/* Area pesan */}
             <div
               ref={msgListRef}
+              onScroll={handleStreamScroll}
+              // `data-lenis-prevent` penting: tanpa ini, Lenis global di AdminLayout
+              // (allowNestedScroll: 'smooth') mengadopsi container ini jadi instance
+              // child yang terikat ke node DOM yang sama lintas percakapan. Saat isi
+              // percakapan berganti, limit/animatedScroll child itu jadi basi sehingga
+              // wheel berikutnya melempar scroll ke atas dan melawan input pengguna.
+              data-lenis-prevent
               className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar px-4 pt-3 pb-6 md:px-4 md:py-6 sm:px-6 lg:px-8 flex flex-col gap-4 md:gap-6 bg-paper md:bg-surface"
             >
               {loadingMsgs ? (
@@ -1449,6 +1501,7 @@ export default function ChatPage() {
                     type="text"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
+                    maxLength={2000}
                     placeholder="Tulis pesan"
                     className="w-full h-11 md:h-[40px] bg-paper md:bg-surface rounded-full border-0 md:border md:border-border px-4 py-2 text-ink placeholder:text-ink-muted font-body text-[14px] md:text-[14px] font-medium focus:outline-none focus:bg-paper md:focus:bg-surface md:focus:border-ink shadow-inner md:shadow-[0_1px_2px_rgba(14,26,68,0.05)] transition-colors"
                   />
@@ -2034,9 +2087,10 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard.writeText(resetResult);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2200);
+                    navigator.clipboard?.writeText(resetResult).then(() => {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2200);
+                    }).catch(() => {});
                   }}
                   className={`h-10 px-4 rounded-full font-extrabold text-[13px] shadow-[0_4px_0_rgba(14,26,68,0.12)] hover:-translate-y-0.5 active:translate-y-0.5 flex items-center gap-2 shrink-0 transition-all cursor-pointer ${
                     copied ? 'bg-status-hadir-bg text-status-hadir-text' : 'bg-surface text-ink'

@@ -65,27 +65,48 @@ async function getSignedUrl(filePath, expiresIn = 600, download = false) {
 }
 
 /**
+ * Copy file within Supabase Storage (e.g., chat attachment -> lampiran-absen)
+ * @param {string} srcPath - Source path in bucket
+ * @param {string} destFolder - Destination folder path
+ * @param {string} originalName - Original file name (for extension)
+ * @returns {Promise<{path: string|null, error: string|null}>}
+ */
+async function copyFile(srcPath, destFolder, originalName) {
+  const ext = path.extname(originalName || srcPath).toLowerCase() || '.bin';
+  const fileName = `${uuidv4()}${ext}`;
+  const destPath = `${destFolder}/${fileName}`;
+
+  const { error } = await supabase.storage.from(BUCKET).copy(srcPath, destPath);
+  if (error) {
+    console.error('Supabase copy error:', error);
+    return { path: null, error: error.message };
+  }
+
+  return { path: destPath, error: null };
+}
+
+/**
  * Generate signed URLs for multiple files
  * @param {string[]} filePaths - Array of file paths
  * @param {number} expiresIn - Seconds (default 600)
  * @returns {Promise<Object>} Map of path -> signedUrl
  */
 async function getSignedUrls(filePaths, expiresIn = 600) {
-  const validPaths = filePaths.filter(Boolean);
+  const validPaths = [...new Set(filePaths.filter(Boolean))];
   if (validPaths.length === 0) return {};
 
   const { data, error } = await supabase.storage
     .from(BUCKET)
     .createSignedUrls(validPaths, expiresIn);
 
-  if (error) {
+  if (error || !Array.isArray(data)) {
     console.error('Supabase batch signed URL error:', error);
     return {};
   }
 
   const result = {};
   data.forEach((item) => {
-    if (item.signedUrl) {
+    if (item && item.signedUrl) {
       result[item.path] = item.signedUrl;
     }
   });
@@ -93,4 +114,4 @@ async function getSignedUrls(filePaths, expiresIn = 600) {
   return result;
 }
 
-module.exports = { uploadFile, deleteFile, getSignedUrl, getSignedUrls };
+module.exports = { uploadFile, deleteFile, copyFile, getSignedUrl, getSignedUrls };

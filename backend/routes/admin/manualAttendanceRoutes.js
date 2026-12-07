@@ -1,12 +1,8 @@
 const router = require('express').Router();
 const { body } = require('express-validator');
-const authenticate = require('../../middleware/authenticate');
-const adminOnly = require('../../middleware/adminOnly');
 const validate = require('../../middleware/validate');
 const { uploadAttachment } = require('../../middleware/upload');
 const manualAttendanceController = require('../../controller/admin/manualAttendanceController');
-
-router.use(authenticate, adminOnly);
 
 router.post('/attendance/manual', uploadAttachment.single('lampiran'), [
   body('user_id').isInt().withMessage('ID karyawan wajib diisi'),
