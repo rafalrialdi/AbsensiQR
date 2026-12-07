@@ -23,12 +23,13 @@ function getNow(tz = DEFAULT_TZ) {
   return dayjs().tz(tz);
 }
 
+const toRad = (deg) => (deg * Math.PI) / 180;
+
 /**
  * Calculate Haversine distance between two GPS coordinates (in meters)
  */
 function haversineDistance(lat1, lon1, lat2, lon2) {
   const R = 6371000; // Earth radius in meters
-  const toRad = (deg) => (deg * Math.PI) / 180;
 
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);

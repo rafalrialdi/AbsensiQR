@@ -72,34 +72,6 @@ function LegalLayout({ icon: Icon, eyebrow, title, description, children }) {
           </div>
         </div>
       </main>
-
-      <footer className="w-full px-5 pb-6 pt-2 text-center sm:px-8">
-        <p className="mx-auto flex max-w-3xl flex-col items-center justify-center gap-y-1 text-xs leading-relaxed text-ink-muted sm:flex-row sm:flex-wrap sm:gap-x-2">
-          <span>Hak Cipta &copy; 2026 Absensi QR</span>
-          <span aria-hidden="true" className="hidden text-border-strong sm:inline">
-            &middot;
-          </span>
-          <span>Sistem Absensi Berbasis GPS &amp; Scan QR</span>
-          <span aria-hidden="true" className="hidden text-border-strong sm:inline">
-            &middot;
-          </span>
-          <Link
-            to="/kebijakan-privasi"
-            className="font-semibold text-ink-soft underline decoration-border-strong decoration-2 underline-offset-2 transition-colors hover:text-sky hover:decoration-sky"
-          >
-            Kebijakan Privasi
-          </Link>
-          <span aria-hidden="true" className="hidden text-border-strong sm:inline">
-            &middot;
-          </span>
-          <Link
-            to="/syarat-layanan"
-            className="font-semibold text-ink-soft underline decoration-border-strong decoration-2 underline-offset-2 transition-colors hover:text-sky hover:decoration-sky"
-          >
-            Syarat Layanan
-          </Link>
-        </p>
-      </footer>
     </div>
   );
 }

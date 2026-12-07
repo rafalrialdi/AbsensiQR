@@ -562,33 +562,6 @@ export default function UserLayout() {
           </Suspense>
         </ErrorBoundary>
       </main>
-
-      {!isChatPage && (
-        <footer className="w-full border-t border-border/80 bg-paper py-5 sm:py-6">
-          <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-2 px-4 text-center text-xs text-ink-muted sm:flex-row sm:px-6 sm:text-left lg:px-8">
-            <p>
-              &copy; 2026 AbsensiQR &middot; Sistem Absensi Berbasis GPS &amp; Scan QR Terverifikasi
-            </p>
-            <div className="flex items-center gap-3 sm:gap-4">
-              <NavLink
-                to="/kebijakan-privasi"
-                className="font-bold text-ink-soft transition-colors hover:text-ink"
-              >
-                Kebijakan Privasi
-              </NavLink>
-              <span aria-hidden="true" className="text-border-strong">
-                &middot;
-              </span>
-              <NavLink
-                to="/syarat-layanan"
-                className="font-bold text-ink-soft transition-colors hover:text-ink"
-              >
-                Syarat Layanan
-              </NavLink>
-            </div>
-          </div>
-        </footer>
-      )}
     </div>
   );
 }

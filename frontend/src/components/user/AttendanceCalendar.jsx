@@ -30,6 +30,32 @@ const LEGEND = Object.keys(MODIFIER_KEYS).map((label) => ({
   dot: STATUS_DOT[label],
 }));
 
+// Navigasi bulan dikendalikan tombol di bawah (satu bulan = satu request),
+// jadi panah bawaan day-picker disembunyikan agar tidak duplikat.
+function EmptyCalendarNav() {
+  return null;
+}
+
+function CalendarDayButton({ day: _day, modifiers: mods, children, ...props }) {
+  const active = Object.keys(MODIFIER_KEYS).find((status) => mods[MODIFIER_KEYS[status]]);
+  return (
+    <button {...props} type="button">
+      {children}
+      {active && (
+        <span
+          aria-hidden="true"
+          className={`attendance-calendar-dot ${STATUS_DOT[active] || 'bg-mist'}`}
+        />
+      )}
+    </button>
+  );
+}
+
+const CALENDAR_COMPONENTS = {
+  Nav: EmptyCalendarNav,
+  DayButton: CalendarDayButton,
+};
+
 function MonthMarkers({ bulan, tanggal, onSelect }) {
   // Satu request per bulan; hasil per bulan disimpan di cache TanStack Query.
   const { data } = useAttendanceMonth(bulan);
@@ -69,25 +95,7 @@ function MonthMarkers({ bulan, tanggal, onSelect }) {
         alpha: 'has-status',
         libur: 'has-status',
       }}
-      components={{
-        // Navigasi bulan dikendalikan tombol di bawah (satu bulan = satu request),
-        // jadi panah bawaan day-picker disembunyikan agar tidak duplikat.
-        Nav: () => null,
-        DayButton: ({ day: _day, modifiers: mods, children, ...props }) => {
-          const active = Object.keys(MODIFIER_KEYS).find((status) => mods[MODIFIER_KEYS[status]]);
-          return (
-            <button {...props} type="button">
-              {children}
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className={`attendance-calendar-dot ${STATUS_DOT[active] || 'bg-mist'}`}
-                />
-              )}
-            </button>
-          );
-        },
-      }}
+      components={CALENDAR_COMPONENTS}
       className="attendance-calendar"
     />
   );

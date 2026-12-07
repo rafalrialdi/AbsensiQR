@@ -6,15 +6,15 @@
     "semantic_hash": ""
   },
   "backend/server.js": {
-    "mtime": 1796647353.254292,
-    "seen": 1796647614.828391,
-    "ast_hash": "12077c6e0aac7851b85b3e514a21f29f",
+    "mtime": 1796656877.7632828,
+    "seen": 1796656889.930734,
+    "ast_hash": "2d673d688ab41a88471f346d8f08f6ec",
     "semantic_hash": ""
   },
   "frontend/.oxlintrc.json": {
-    "mtime": 1796029349.9582908,
-    "seen": 1796037718.3573592,
-    "ast_hash": "5e6e3cea3e89137071c142dd7835b0ef",
+    "mtime": 1796656749.832666,
+    "seen": 1796656760.547295,
+    "ast_hash": "1570246eda1dd6a70dcb36804441a642",
     "semantic_hash": ""
   },
   "frontend/package.json": {
@@ -84,9 +84,9 @@
     "semantic_hash": ""
   },
   "backend/utils/helpers.js": {
-    "mtime": 1796038489.977764,
-    "seen": 1796038495.1626737,
-    "ast_hash": "34cc6ff9693da78b87b8dcab64fbcfbf",
+    "mtime": 1796656877.5556922,
+    "seen": 1796656889.9307413,
+    "ast_hash": "7dbc8c7d7df066cb55123f7c6cc96b4e",
     "semantic_hash": ""
   },
   "backend/utils/attendance.js": {
@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "backend/utils/storage.js": {
-    "mtime": 1796647258.7730784,
-    "seen": 1796647278.3215551,
-    "ast_hash": "0f4caabd085e5c2cca83b631d9cfad4c",
+    "mtime": 1796656903.595201,
+    "seen": 1796656912.7288659,
+    "ast_hash": "ddf37ba3e759103242e7666f1e7857db",
     "semantic_hash": ""
   },
   "backend/utils/audit.js": {
@@ -108,9 +108,9 @@
     "semantic_hash": ""
   },
   "backend/utils/fileValidation.js": {
-    "mtime": 1796647258.8271573,
-    "seen": 1796647278.3215382,
-    "ast_hash": "9fd634a5f846f49099aed22d0af55478",
+    "mtime": 1796656877.6463797,
+    "seen": 1796656889.9307399,
+    "ast_hash": "d4e5b5a6dc7e52dcdd032bf6a48d2e1d",
     "semantic_hash": ""
   },
   "backend/middleware/adminOnly.js": {
@@ -216,9 +216,9 @@
     "semantic_hash": ""
   },
   "backend/sockets/index.js": {
-    "mtime": 1796038935.1995952,
-    "seen": 1796038943.7634923,
-    "ast_hash": "898c2bc1100b72bf51688bdb4cecdf7e",
+    "mtime": 1796656877.7050924,
+    "seen": 1796656889.930736,
+    "ast_hash": "8e78a4d22d663304a1d9e405707a0ec7",
     "semantic_hash": ""
   },
   "backend/controller/admin/sessionController.js": {
@@ -420,9 +420,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/DashboardPage.jsx": {
-    "mtime": 1796656092.4943156,
-    "seen": 1796656109.0921154,
-    "ast_hash": "a3a656af9ea9618b52a9c2259d74c409",
+    "mtime": 1796656877.4806588,
+    "seen": 1796656889.9308329,
+    "ast_hash": "f48a0b0b10df390a1b8e045cb025bfeb",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin/RekapPage.jsx": {
@@ -546,9 +546,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/dashboard/StatusHariIniChart.jsx": {
-    "mtime": 1796656092.4553134,
-    "seen": 1796656109.0920715,
-    "ast_hash": "c026d5ae7926fd622e69a2adf2317162",
+    "mtime": 1796656749.710738,
+    "seen": 1796656760.5473175,
+    "ast_hash": "99572ba116613cb4de6baf9c2d3ab3c3",
     "semantic_hash": ""
   },
   "frontend/src/components/dashboard/DashboardGrafikSkeleton.jsx": {
@@ -630,9 +630,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/LegalPage.jsx": {
-    "mtime": 1796555035.722794,
-    "seen": 1796555044.7900436,
-    "ast_hash": "844ba128cf142f64e5282af99c82f271",
+    "mtime": 1796656749.793256,
+    "seen": 1796656760.5473545,
+    "ast_hash": "5f6c19c1f2d46217feac98c5a48fbbcc",
     "semantic_hash": ""
   },
   "frontend/src/lib/format.js": {
@@ -666,9 +666,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/UserLayout.jsx": {
-    "mtime": 1796656091.8769197,
-    "seen": 1796656109.092065,
-    "ast_hash": "e69afdcc4f06f7129cadc8a195bdce43",
+    "mtime": 1796656749.7474234,
+    "seen": 1796656760.5473113,
+    "ast_hash": "aa3a0ae62ba31e899fdfd2d57a7a9a72",
     "semantic_hash": ""
   },
   "frontend/src/components/user/DateNavigator.jsx": {
@@ -678,9 +678,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/user/AttendanceCalendar.jsx": {
-    "mtime": 1796647804.5940506,
-    "seen": 1796647822.6220226,
-    "ast_hash": "32d63ea8da072ee409f7ae3784837990",
+    "mtime": 1796656877.5238812,
+    "seen": 1796656889.9307919,
+    "ast_hash": "00c9bcd7f0a767668308d3fd2a4ff244",
     "semantic_hash": ""
   },
   "frontend/src/components/user/CameraCapture.jsx": {

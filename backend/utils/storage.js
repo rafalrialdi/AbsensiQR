@@ -15,7 +15,7 @@ async function uploadFile(fileBuffer, folder, originalName, contentType) {
   const fileName = `${uuidv4()}${ext}`;
   const filePath = `${folder}/${fileName}`;
 
-  const { data, error } = await supabase.storage
+  const { error } = await supabase.storage
     .from(BUCKET)
     .upload(filePath, fileBuffer, {
       contentType,

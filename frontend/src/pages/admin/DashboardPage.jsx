@@ -118,20 +118,6 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, [isSessionOpen, queryClient]);
 
-  useEffect(() => {
-    if (!modalState.open && !closeConfirmOpen) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        if (closeConfirmOpen && !closeSessionMut.isPending) setCloseConfirmOpen(false);
-        else if (modalState.open && !manualMut.isPending) {
-          setModalState({ open: false, mode: 'manual', user: null });
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [modalState.open, closeConfirmOpen]);
-
   useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
   const showToast = useCallback((msg) => {
@@ -174,6 +160,20 @@ export default function DashboardPage() {
       setFormError(err?.message || 'Gagal mencatat absen');
     },
   });
+
+  useEffect(() => {
+    if (!modalState.open && !closeConfirmOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (closeConfirmOpen && !closeSessionMut.isPending) setCloseConfirmOpen(false);
+        else if (modalState.open && !manualMut.isPending) {
+          setModalState({ open: false, mode: 'manual', user: null });
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [modalState.open, closeConfirmOpen, closeSessionMut.isPending, manualMut.isPending]);
 
   const openModal = useCallback(
     (mode, user) => {

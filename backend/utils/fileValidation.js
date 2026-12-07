@@ -33,16 +33,6 @@ const DANGEROUS_EXTENSIONS = [
   '.com', '.scr', '.pif',
 ];
 
-// Magic bytes signatures
-const MAGIC_BYTES = {
-  'image/jpeg': [Buffer.from([0xff, 0xd8, 0xff])],
-  'image/png': [Buffer.from([0x89, 0x50, 0x4e, 0x47])],
-  'image/webp': [Buffer.from('RIFF'), Buffer.from('WEBP')], // bytes 0-3 = RIFF, bytes 8-11 = WEBP
-  'application/pdf': [Buffer.from('%PDF')],
-  // DOCX, XLSX, PPTX are ZIP-based: PK\x03\x04
-  'application/zip': [Buffer.from([0x50, 0x4b, 0x03, 0x04])],
-};
-
 /**
  * Validate file by checking magic bytes
  * @param {Buffer} buffer - File buffer

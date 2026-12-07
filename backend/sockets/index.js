@@ -45,7 +45,11 @@ function setupSocket(httpServer) {
 
       return next();
     } catch (error) {
-      return next(new Error('Token tidak valid'));
+      if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {
+        return next(new Error('Token tidak valid'));
+      }
+      console.error('Socket auth error:', error);
+      return next(new Error('Gagal memverifikasi sesi'));
     }
   });
 
