@@ -7,6 +7,6 @@ const supabase = createClient(
   process.env.SUPABASE_SECRET_KEY
 );
 
-const BUCKET = process.env.SUPABASE_BUCKET || 'absensi-foto';
+const BUCKET = process.env.SUPABASE_BUCKET;
 
 module.exports = { supabase, BUCKET };

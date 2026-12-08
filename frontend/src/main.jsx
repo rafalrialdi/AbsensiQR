@@ -5,6 +5,8 @@ import { QueryClient, QueryCache, MutationCache } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import App from './App.jsx';
+import { clearAuthSession } from './lib/auth';
+import { disconnectSocket } from './lib/socket';
 import './index.css';
 
 const THREE_MINUTES = 1000 * 60 * 3;
@@ -15,7 +17,8 @@ let isRedirecting401 = false;
 function handleUnauthorizedError(error) {
   if (error?.status === 401 && !isRedirecting401) {
     isRedirecting401 = true;
-    localStorage.clear();
+    disconnectSocket();
+    clearAuthSession();
     queryClient.clear();
     if (window.location.pathname !== '/login') {
       window.location.replace('/login');

@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { API_ORIGIN } from './api';
 import { getAuthToken } from './auth';
 
 let socketInstance = null;
@@ -15,7 +16,7 @@ export function getSocket() {
     return socketInstance;
   }
 
-  socketInstance = io('/', {
+  socketInstance = io(API_ORIGIN || '/', {
     auth: { token },
     transports: ['websocket', 'polling'],
   });

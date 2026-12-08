@@ -216,12 +216,13 @@ export default function UserLayout() {
   }, [hasSession, isAdmin, queryClient]);
 
   const handleLogout = useCallback(async () => {
+    disconnectSocket();
+    await queryClient.cancelQueries();
     try {
       await api('/auth/logout', { method: 'POST' });
     } catch {
       // Tetap logout lokal walau request gagal.
     } finally {
-      disconnectSocket();
       clearAuthSession();
       queryClient.clear();
       navigate('/login', { replace: true });

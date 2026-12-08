@@ -1,15 +1,29 @@
 const pool = require('../config/database');
 const { dayjs, DEFAULT_TZ, getToday } = require('./helpers');
 
+let zonaWaktuCache = { value: null, expiresAt: 0 };
+
+function invalidateZonaWaktuCache() {
+  zonaWaktuCache = { value: null, expiresAt: 0 };
+}
+
 /**
  * Ambil zona waktu aktif dari tabel settings (default Asia/Jakarta).
+ * Dicache singkat (10 detik) agar tidak menambah round-trip DB di setiap request;
+ * langsung di-invalidate saat admin mengubah pengaturan.
  */
 async function getZonaWaktu() {
+  const now = Date.now();
+  if (zonaWaktuCache.value && now < zonaWaktuCache.expiresAt) {
+    return zonaWaktuCache.value;
+  }
   try {
     const [rows] = await pool.query(
       "SELECT nilai FROM settings WHERE kunci = 'zona_waktu' LIMIT 1"
     );
-    return rows[0]?.nilai || DEFAULT_TZ;
+    const tz = rows[0]?.nilai || DEFAULT_TZ;
+    zonaWaktuCache = { value: tz, expiresAt: now + 10000 };
+    return tz;
   } catch {
     return DEFAULT_TZ;
   }
@@ -170,18 +184,20 @@ async function loadJadwalContext({ userIds = null, start, end }) {
     : '';
   const userParams = Array.isArray(userIds) && userIds.length > 0 ? userIds : [];
 
-  const [attendances] = await pool.query(
-    `SELECT user_id, tanggal, status FROM attendances WHERE tanggal >= ? AND tanggal <= ?${userFilter}`,
-    [start, end, ...userParams]
-  );
-  const [holidays] = await pool.query(
-    'SELECT tanggal FROM holidays WHERE tanggal >= ? AND tanggal <= ?',
-    [start, end]
-  );
-  const [exceptions] = await pool.query(
-    `SELECT user_id, tanggal, tipe, shift_id FROM schedule_exceptions WHERE tanggal >= ? AND tanggal <= ?${userFilter}`,
-    [start, end, ...userParams]
-  );
+  const [[attendances], [holidays], [exceptions]] = await Promise.all([
+    pool.query(
+      `SELECT user_id, tanggal, status FROM attendances WHERE tanggal >= ? AND tanggal <= ?${userFilter}`,
+      [start, end, ...userParams]
+    ),
+    pool.query(
+      'SELECT tanggal FROM holidays WHERE tanggal >= ? AND tanggal <= ?',
+      [start, end]
+    ),
+    pool.query(
+      `SELECT user_id, tanggal, tipe, shift_id FROM schedule_exceptions WHERE tanggal >= ? AND tanggal <= ?${userFilter}`,
+      [start, end, ...userParams]
+    ),
+  ]);
 
   return buildJadwalContext({ attendances, holidays, exceptions });
 }
@@ -261,6 +277,7 @@ function hitungStatus(waktuScan, jamMasuk, toleransiMenit) {
 
 module.exports = {
   getZonaWaktu,
+  invalidateZonaWaktuCache,
   isPesertaAbsen,
   terjadwal,
   statusHarian,

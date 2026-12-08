@@ -6,12 +6,12 @@ const {
   getZonaWaktu,
   isPesertaAbsen,
   terjadwal,
-  statusHarian,
   sesiTerbuka,
   hitungStatus,
   toDateStr,
   parseHariKerja,
   loadJadwalContext,
+  jadwalUntuk,
   resolveStatusHarian,
 } = require('../utils/attendance');
 const { uploadFile, deleteFile, getSignedUrl } = require('../utils/storage');
@@ -44,68 +44,80 @@ const getDay = async (req, res) => {
       shift_default_id: user.shift_default_id,
     };
 
-    const status = await statusHarian(userObj, tanggal, tz);
+    // Jalankan seluruh query independen secara paralel agar tidak menumpuk round-trip DB
+    const isToday = tanggal === today;
+    const [context, [records], todaySessionData] = await Promise.all([
+      loadJadwalContext({ userIds: [user.id], start: tanggal, end: tanggal }),
+      pool.query(
+        `SELECT a.*, s.nama AS shift_nama, s.jam_masuk, s.jam_pulang, s.toleransi_menit,
+                l.nama AS lokasi_nama
+         FROM attendances a
+         LEFT JOIN shifts s ON a.shift_id = s.id
+         LEFT JOIN locations l ON a.lokasi_id = l.id
+         WHERE a.user_id = ? AND a.tanggal = ?
+         LIMIT 1`,
+        [user.id, tanggal]
+      ),
+      isToday
+        ? Promise.all([
+            pool.query('SELECT id, nama FROM locations WHERE aktif = 1'),
+            pool.query("SELECT nilai FROM settings WHERE kunci = 'durasi_sesi_menit' LIMIT 1"),
+          ]).then(async ([[locations], [durasiRows]]) => {
+            const durasiMenit = durasiRows.length > 0 ? parseInt(durasiRows[0].nilai, 10) : 180;
+            if (!locations.length) return null;
+            const locIds = locations.map((l) => l.id);
+            const [openSessions] = await pool.query(
+              `SELECT id, lokasi_id, dibuka_pada, dibuka_oleh
+               FROM attendance_sessions
+               WHERE lokasi_id IN (${locIds.map(() => '?').join(',')})
+                 AND aktif = 1
+                 AND NOW() <= DATE_ADD(dibuka_pada, INTERVAL ? MINUTE)`,
+              [...locIds, durasiMenit]
+            );
+            if (!openSessions.length) return null;
+            const sessionByLoc = new Map(openSessions.map((s) => [s.lokasi_id, s]));
+            for (const loc of locations) {
+              const s = sessionByLoc.get(loc.id);
+              if (s) {
+                return {
+                  lokasi_id: loc.id,
+                  lokasi_nama: loc.nama,
+                  terbuka: true,
+                  session_id: s.id,
+                  dibuka_pada: s.dibuka_pada,
+                };
+              }
+            }
+            return null;
+          })
+        : Promise.resolve(null),
+    ]);
 
-    // Fetch full attendance record if exists
-    let record = null;
-    const [records] = await pool.query(
-      `SELECT a.*, s.nama AS shift_nama, s.jam_masuk, s.jam_pulang, s.toleransi_menit,
-              l.nama AS lokasi_nama
-       FROM attendances a
-       LEFT JOIN shifts s ON a.shift_id = s.id
-       LEFT JOIN locations l ON a.lokasi_id = l.id
-       WHERE a.user_id = ? AND a.tanggal = ?
-       LIMIT 1`,
-      [user.id, tanggal]
-    );
-
-    if (records.length > 0) {
-      record = records[0];
-
-      if (record.foto_lokasi) {
-        record.foto_lokasi_url = await getSignedUrl(record.foto_lokasi);
-      }
-
-      if (record.lampiran) {
-        record.lampiran_url = await getSignedUrl(record.lampiran);
-      }
-    }
-
-    // Determine shift info (respect schedule_exceptions shift override if any)
-    const jadwalDay = await terjadwal(user.id, tanggal, user.hari_kerja, user.shift_default_id);
+    const status = resolveStatusHarian(userObj, tanggal, context, today);
+    const jadwalDay = jadwalUntuk(user.id, tanggal, user.hari_kerja, user.shift_default_id, context);
     const effectiveShiftId = jadwalDay.shiftId || user.shift_default_id;
-    let shift = null;
-    if (effectiveShiftId) {
-      const [shifts] = await pool.query(
-        'SELECT id, nama, jam_masuk, jam_pulang, toleransi_menit FROM shifts WHERE id = ?',
-        [effectiveShiftId]
-      );
-      if (shifts.length > 0) {
-        shift = shifts[0];
-      }
+
+    let record = records.length > 0 ? records[0] : null;
+    const [fotoLokasiUrl, lampiranUrl, shiftRows] = await Promise.all([
+      record?.foto_lokasi ? getSignedUrl(record.foto_lokasi) : Promise.resolve(null),
+      record?.lampiran ? getSignedUrl(record.lampiran) : Promise.resolve(null),
+      effectiveShiftId
+        ? pool
+            .query(
+              'SELECT id, nama, jam_masuk, jam_pulang, toleransi_menit FROM shifts WHERE id = ?',
+              [effectiveShiftId]
+            )
+            .then(([rows]) => rows)
+        : Promise.resolve([]),
+    ]);
+
+    if (record) {
+      if (record.foto_lokasi) record.foto_lokasi_url = fotoLokasiUrl;
+      if (record.lampiran) record.lampiran_url = lampiranUrl;
     }
 
-    // Check session status for today
-    let sessionInfo = null;
-    if (tanggal === today) {
-      const [locations] = await pool.query(
-        'SELECT id, nama FROM locations WHERE aktif = 1'
-      );
-
-      for (const loc of locations) {
-        const sesi = await sesiTerbuka(loc.id);
-        if (sesi.terbuka) {
-          sessionInfo = {
-            lokasi_id: loc.id,
-            lokasi_nama: loc.nama,
-            terbuka: true,
-            session_id: sesi.session.id,
-            dibuka_pada: sesi.session.dibuka_pada,
-          };
-          break;
-        }
-      }
-    }
+    const shift = shiftRows.length > 0 ? shiftRows[0] : null;
+    const sessionInfo = todaySessionData;
 
     // Determine frontend condition
     let condition = 'libur';

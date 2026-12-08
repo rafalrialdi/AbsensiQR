@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
@@ -14,8 +15,13 @@ const app = express();
 app.set('trust proxy', 1);
 const server = http.createServer(app);
 
+const rawAppUrl = process.env.APP_URL;
+const corsOrigin = rawAppUrl?.includes(',')
+  ? rawAppUrl.split(',').map((u) => u.trim().replace(/\/+$/, '')).filter(Boolean)
+  : rawAppUrl?.trim().replace(/\/+$/, '');
+
 // Setup Socket.IO
-const io = setupSocket(server);
+const io = setupSocket(server, corsOrigin);
 
 // Make io accessible in controllers
 app.set('io', io);
@@ -23,10 +29,10 @@ app.set('io', io);
 // Security & parsing middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.APP_URL || 'http://localhost:5173',
+  origin: corsOrigin,
   credentials: true,
 }));
-app.use(morgan('dev'));
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(generalLimiter);
@@ -98,12 +104,9 @@ app.use((err, req, res, _next) => {
 });
 
 // Start server
-const PORT = process.env.PORT || 3200;
+const PORT = process.env.PORT;
 server.listen(PORT, () => {
-  console.log(`\n🚀 Server running on port ${PORT}`);
-  console.log(`📡 API: http://localhost:${PORT}/api`);
-  console.log(`🔌 Socket.IO: ws://localhost:${PORT}`);
-  console.log(`🏥 Health: http://localhost:${PORT}/api/health\n`);
+  console.log(`\n🚀 Server running on port ${PORT}\n`);
 });
 
 server.on('error', (err) => {

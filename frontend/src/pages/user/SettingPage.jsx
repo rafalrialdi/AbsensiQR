@@ -526,18 +526,15 @@ function SettingContent() {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    fotoInputRef.current?.click();
-                  }}
-                  disabled={fotoBusy}
-                  className="h-11 px-5 rounded-full bg-white text-ink border-[1.5px] border-border-strong font-extrabold text-sm hover:bg-surface-subtle active:translate-y-0.5 transition-all inline-flex items-center gap-2 shadow-(--shadow-btn-subtle) cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                <span
+                  aria-hidden="true"
+                  className={`h-11 px-5 rounded-full bg-white text-ink border-[1.5px] border-border-strong font-extrabold text-sm group-hover:bg-surface-subtle transition-all inline-flex items-center gap-2 shadow-(--shadow-btn-subtle) ${
+                    fotoBusy ? 'opacity-60' : ''
+                  }`}
                 >
                   <Upload className="w-4 h-4" aria-hidden="true" />
                   <span>Unggah Berkas</span>
-                </button>
+                </span>
               </div>
 
               {fotoError && (

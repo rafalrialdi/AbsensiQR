@@ -4,6 +4,7 @@ const { logAudit } = require('../../utils/audit');
 const { getSignedUrl, uploadFile, deleteFile } = require('../../utils/storage');
 const { validateImageFile } = require('../../utils/fileValidation');
 const { dayjs } = require('../../utils/helpers');
+const { invalidateZonaWaktuCache } = require('../../utils/attendance');
 const sharp = require('sharp');
 
 const VALID_TIMEZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'];
@@ -96,6 +97,9 @@ async function updateSettings(req, res) {
       await logAudit(req.user.id, 'ubah_pengaturan', 'settings', change.key, { nilai: change.oldValue }, { nilai: change.newValue });
       if (change.key === 'nama_admin_chat') {
         adminChatIdentityChanged = true;
+      }
+      if (change.key === 'zona_waktu') {
+        invalidateZonaWaktuCache();
       }
     }
 

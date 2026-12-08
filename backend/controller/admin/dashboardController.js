@@ -3,7 +3,6 @@ const { sendSuccess, sendError } = require('../../utils/response');
 const { getToday, dayjs } = require('../../utils/helpers');
 const {
   getZonaWaktu,
-  sesiTerbuka,
   isPesertaAbsen,
   toDateStr,
   buildJadwalContext,
@@ -25,18 +24,29 @@ async function getDashboard(req, res) {
     const limit = Math.max(1, Math.min(100, parseInt(limitStr, 10) || 10));
     const offset = (page - 1) * limit;
 
-    // Get all peserta absen (active users with schedule)
-    const [allUsers] = await pool.query(
-      `SELECT id, nama, nip_email, role, aktif, foto_profil,
-              tanggal_mulai, tanggal_berhenti, hari_kerja, shift_default_id
-       FROM users
-       WHERE aktif = 1
-         AND tanggal_mulai IS NOT NULL
-         AND hari_kerja IS NOT NULL`
-    );
-
-    // Satu context untuk hari ini: hindari query per karyawan.
-    const context = await loadJadwalContext({ start: today, end: today });
+    // Jalankan query utama secara paralel untuk mengurangi latensi round-trip DB
+    const [[allUsers], context, [todayAttendances], [locations], [durasiRows]] = await Promise.all([
+      pool.query(
+        `SELECT id, nama, nip_email, role, aktif, foto_profil,
+                tanggal_mulai, tanggal_berhenti, hari_kerja, shift_default_id
+         FROM users
+         WHERE aktif = 1
+           AND tanggal_mulai IS NOT NULL
+           AND hari_kerja IS NOT NULL`
+      ),
+      loadJadwalContext({ start: today, end: today }),
+      pool.query(
+        `SELECT a.*, u.nama, u.nip_email, u.foto_profil, s.nama as shift_nama
+         FROM attendances a
+         JOIN users u ON a.user_id = u.id
+         JOIN shifts s ON a.shift_id = s.id
+         WHERE a.tanggal = ?
+         ORDER BY a.dibuat_pada DESC`,
+        [today]
+      ),
+      pool.query('SELECT id, nama FROM locations WHERE aktif = 1'),
+      pool.query("SELECT nilai FROM settings WHERE kunci = 'durasi_sesi_menit' LIMIT 1"),
+    ]);
 
     // Filter: only users scheduled today
     const scheduledUsers = [];
@@ -55,17 +65,6 @@ async function getDashboard(req, res) {
 
     const totalScheduled = scheduledUsers.length;
 
-    // Get today's attendance records
-    const [todayAttendances] = await pool.query(
-      `SELECT a.*, u.nama, u.nip_email, u.foto_profil, s.nama as shift_nama
-       FROM attendances a
-       JOIN users u ON a.user_id = u.id
-       JOIN shifts s ON a.shift_id = s.id
-       WHERE a.tanggal = ?
-       ORDER BY a.dibuat_pada DESC`,
-      [today]
-    );
-
     // Count by status
     let hadir = 0, terlambat = 0, izinSakit = 0;
     const attendedUserIds = new Set();
@@ -83,25 +82,42 @@ async function getDashboard(req, res) {
     // Paginate belum absen
     const paginatedBelumAbsen = belumAbsenUsers.slice(offset, offset + limit);
 
-    // Get signed URLs
+    // Get signed URLs & active sessions in parallel
     const fotoPaths = [
       ...todayAttendances.filter((a) => a.foto_profil).map((a) => a.foto_profil),
       ...todayAttendances.filter((a) => a.foto_lokasi).map((a) => a.foto_lokasi),
       ...paginatedBelumAbsen.filter((u) => u.foto_profil).map((u) => u.foto_profil),
     ];
-    const signedUrls = await getSignedUrls(fotoPaths);
+    const durasiMenit = durasiRows.length > 0 ? parseInt(durasiRows[0].nilai, 10) : 180;
+    const locIds = locations.map((l) => l.id);
 
-    // Get session status
-    const [locations] = await pool.query('SELECT id, nama FROM locations WHERE aktif = 1');
-    const sessionStatus = [];
-    for (const loc of locations) {
-      const sesi = await sesiTerbuka(loc.id);
-      sessionStatus.push({
+    const [signedUrls, openSessions] = await Promise.all([
+      getSignedUrls(fotoPaths),
+      locIds.length > 0
+        ? pool
+            .query(
+              `SELECT id, lokasi_id, dibuka_pada, dibuka_oleh
+               FROM attendance_sessions
+               WHERE lokasi_id IN (${locIds.map(() => '?').join(',')})
+                 AND aktif = 1
+                 AND NOW() <= DATE_ADD(dibuka_pada, INTERVAL ? MINUTE)`,
+              [...locIds, durasiMenit]
+            )
+            .then(([rows]) => rows)
+        : Promise.resolve([]),
+    ]);
+
+    const sessionByLoc = new Map(openSessions.map((s) => [s.lokasi_id, s]));
+    const sessionStatus = locations.map((loc) => {
+      const s = sessionByLoc.get(loc.id) || null;
+      return {
         lokasi_id: loc.id,
         lokasi_nama: loc.nama,
-        ...sesi,
-      });
-    }
+        terbuka: Boolean(s),
+        session: s,
+        durasiMenit,
+      };
+    });
 
     return sendSuccess(res, 'Dashboard berhasil dimuat', {
       ringkasan: {
@@ -176,30 +192,30 @@ async function getDashboardGrafik(req, res) {
     const rangeStart = awalBulan < tanggalTren[0] ? awalBulan : tanggalTren[0];
     const rangeEnd = today;
 
-    // 1) Peserta absen: aktif + punya jadwal kerja.
-    const [users] = await pool.query(
-      `SELECT id, nama, aktif, tanggal_mulai, tanggal_berhenti, hari_kerja, shift_default_id
-       FROM users
-       WHERE aktif = 1
-         AND tanggal_mulai IS NOT NULL
-         AND hari_kerja IS NOT NULL
-       ORDER BY nama`
-    );
+    // 1) & 2) Jalankan query besar secara paralel (users, attendances, holidays, exceptions)
+    const [[users], [attendances], [holidays], [exceptions]] = await Promise.all([
+      pool.query(
+        `SELECT id, nama, aktif, tanggal_mulai, tanggal_berhenti, hari_kerja, shift_default_id
+         FROM users
+         WHERE aktif = 1
+           AND tanggal_mulai IS NOT NULL
+           AND hari_kerja IS NOT NULL
+         ORDER BY nama`
+      ),
+      pool.query(
+        'SELECT user_id, tanggal, status FROM attendances WHERE tanggal >= ? AND tanggal <= ?',
+        [rangeStart, rangeEnd]
+      ),
+      pool.query(
+        'SELECT tanggal FROM holidays WHERE tanggal >= ? AND tanggal <= ?',
+        [rangeStart, rangeEnd]
+      ),
+      pool.query(
+        'SELECT user_id, tanggal, tipe, shift_id FROM schedule_exceptions WHERE tanggal >= ? AND tanggal <= ?',
+        [rangeStart, rangeEnd]
+      ),
+    ]);
     const peserta = users.filter(isPesertaAbsen);
-
-    // 2) Query besar: attendances, holidays, schedule_exceptions untuk seluruh rentang.
-    const [attendances] = await pool.query(
-      'SELECT user_id, tanggal, status FROM attendances WHERE tanggal >= ? AND tanggal <= ?',
-      [rangeStart, rangeEnd]
-    );
-    const [holidays] = await pool.query(
-      'SELECT tanggal FROM holidays WHERE tanggal >= ? AND tanggal <= ?',
-      [rangeStart, rangeEnd]
-    );
-    const [exceptions] = await pool.query(
-      'SELECT user_id, tanggal, tipe, shift_id FROM schedule_exceptions WHERE tanggal >= ? AND tanggal <= ?',
-      [rangeStart, rangeEnd]
-    );
 
     const context = buildJadwalContext({ attendances, holidays, exceptions });
 

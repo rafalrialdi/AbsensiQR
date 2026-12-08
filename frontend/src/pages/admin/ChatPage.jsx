@@ -25,7 +25,7 @@ import {
   Copy,
   AlertTriangle,
 } from 'lucide-react';
-import { api } from '../../lib/api';
+import { api, API_BASE_URL } from '../../lib/api';
 import { getAuthUser } from '../../lib/auth';
 import { getSocket } from '../../lib/socket';
 import { TableSkeleton } from '../../components/SkeletonLoader';
@@ -397,7 +397,7 @@ export default function ChatPage() {
     mutationFn: async (message) => {
       const token = localStorage.getItem('token');
       const response = await fetch(
-        `/api/admin/conversations/${selectedConv.id}/messages/${message.id}/lampiran/download?t=${Date.now()}`,
+        `${API_BASE_URL}/admin/conversations/${selectedConv.id}/messages/${message.id}/lampiran/download?t=${Date.now()}`,
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
           cache: 'no-store',

@@ -18,7 +18,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { api } from '../../lib/api';
+import { api, API_BASE_URL } from '../../lib/api';
 import { getSocket } from '../../lib/socket';
 import { formatClock, formatDayDivider, formatFileSize } from '../../lib/format';
 import { useRowAnimation } from '../../hooks/useRowAnimation';
@@ -440,7 +440,7 @@ function ChatContent() {
       // XHR dipakai agar progres unggah bisa ditampilkan.
       const response = await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/chat/upload');
+        xhr.open('POST', `${API_BASE_URL}/chat/upload`);
         if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
         xhr.upload.onprogress = (evt) => {
           if (evt.lengthComputable) {

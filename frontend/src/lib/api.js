@@ -1,4 +1,5 @@
-const BASE_URL = '/api';
+export const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+export const API_BASE_URL = API_ORIGIN ? `${API_ORIGIN}/api` : '/api';
 
 export class ApiError extends Error {
   constructor(message, status, data = null) {
@@ -20,7 +21,7 @@ export async function api(path, { method = 'GET', body, headers: customHeaders =
     ...customHeaders,
   };
 
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers,
     body: body !== undefined ? (isFormData ? body : JSON.stringify(body)) : undefined,
@@ -42,7 +43,7 @@ export async function api(path, { method = 'GET', body, headers: customHeaders =
 
 export async function downloadFile(path, filename) {
   const token = localStorage.getItem('token');
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     method: 'GET',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     cache: 'no-cache',

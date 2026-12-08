@@ -3,10 +3,17 @@ const { verifyAccessToken } = require('../utils/tokens');
 const pool = require('../config/database');
 const { setupChatHandler } = require('./chatHandler');
 
-function setupSocket(httpServer) {
+function setupSocket(httpServer, corsOrigin) {
+  const rawAppUrl = process.env.APP_URL;
+  const resolvedOrigin =
+    corsOrigin ??
+    (rawAppUrl?.includes(',')
+      ? rawAppUrl.split(',').map((u) => u.trim().replace(/\/+$/, '')).filter(Boolean)
+      : rawAppUrl?.trim().replace(/\/+$/, ''));
+
   const io = new Server(httpServer, {
     cors: {
-      origin: process.env.APP_URL || 'http://localhost:5173',
+      origin: resolvedOrigin,
       methods: ['GET', 'POST'],
       credentials: true,
     },

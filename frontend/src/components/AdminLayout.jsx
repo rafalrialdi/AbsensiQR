@@ -163,12 +163,13 @@ function AdminLayoutContent() {
   const unreadCount = unreadRes?.data?.unread ?? unreadRes?.data?.count ?? 0;
 
   const handleLogout = useCallback(async () => {
+    disconnectSocket();
+    await queryClient.cancelQueries();
     try {
       await api('/auth/logout', { method: 'POST' });
     } catch {
       // Tetap lanjutkan logout lokal jika request gagal
     } finally {
-      disconnectSocket();
       clearAuthSession();
       queryClient.clear();
       navigate('/login', { replace: true });

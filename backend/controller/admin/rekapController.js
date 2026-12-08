@@ -30,16 +30,25 @@ async function computeRingkasanBulanan(bulan, tz) {
   const yesterday = dayjs(today).subtract(1, 'day').format('YYYY-MM-DD');
   const countUpTo = yesterday < endOfMonth ? yesterday : endOfMonth;
 
-  const [users] = await pool.query(
-    `SELECT id, nama, nip_email, aktif, tanggal_mulai, tanggal_berhenti, hari_kerja, shift_default_id
-     FROM users WHERE aktif = 1 AND tanggal_mulai IS NOT NULL AND hari_kerja IS NOT NULL
-     ORDER BY nama`
-  );
-
-  const [attendances] = await pool.query(
-    'SELECT user_id, tanggal, status FROM attendances WHERE tanggal >= ? AND tanggal <= ?',
-    [startDate, endOfMonth]
-  );
+  const [[users], [attendances], [holidays], [exceptions]] = await Promise.all([
+    pool.query(
+      `SELECT id, nama, nip_email, aktif, tanggal_mulai, tanggal_berhenti, hari_kerja, shift_default_id
+       FROM users WHERE aktif = 1 AND tanggal_mulai IS NOT NULL AND hari_kerja IS NOT NULL
+       ORDER BY nama`
+    ),
+    pool.query(
+      'SELECT user_id, tanggal, status FROM attendances WHERE tanggal >= ? AND tanggal <= ?',
+      [startDate, endOfMonth]
+    ),
+    pool.query(
+      'SELECT tanggal FROM holidays WHERE tanggal >= ? AND tanggal <= ?',
+      [startDate, endOfMonth]
+    ),
+    pool.query(
+      'SELECT user_id, tanggal, tipe FROM schedule_exceptions WHERE tanggal >= ? AND tanggal <= ?',
+      [startDate, endOfMonth]
+    ),
+  ]);
 
   const attMap = {};
   for (const att of attendances) {
@@ -47,16 +56,8 @@ async function computeRingkasanBulanan(bulan, tz) {
     attMap[key] = att.status;
   }
 
-  const [holidays] = await pool.query(
-    'SELECT tanggal FROM holidays WHERE tanggal >= ? AND tanggal <= ?',
-    [startDate, endOfMonth]
-  );
   const holidaySet = new Set(holidays.map((h) => toDateStr(h.tanggal)));
 
-  const [exceptions] = await pool.query(
-    'SELECT user_id, tanggal, tipe FROM schedule_exceptions WHERE tanggal >= ? AND tanggal <= ?',
-    [startDate, endOfMonth]
-  );
   const excMap = {};
   for (const exc of exceptions) {
     excMap[`${exc.user_id}_${toDateStr(exc.tanggal)}`] = exc.tipe;
@@ -224,8 +225,10 @@ async function getRekapDetail(req, res) {
     query += ' ORDER BY a.tanggal DESC, a.dibuat_pada DESC LIMIT ? OFFSET ?';
     params.push(limit, offset);
 
-    const [records] = await pool.query(query, params);
-    const [countResult] = await pool.query(countQuery, countParams);
+    const [[records], [countResult]] = await Promise.all([
+      pool.query(query, params),
+      pool.query(countQuery, countParams),
+    ]);
     const total = countResult[0].total;
 
     const paths = [];

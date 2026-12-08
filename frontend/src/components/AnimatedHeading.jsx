@@ -45,13 +45,16 @@ export const AnimatedHeading = React.memo(function AnimatedHeading({
   return (
     <Tag ref={containerRef} className={className} aria-label={text}>
       {wordList.map((word, wIdx) => (
-        <span key={wIdx} className="inline-block whitespace-nowrap mr-[0.26em] last:mr-0">
-          {Array.from(word).map((char, cIdx) => (
-            <span key={cIdx} className="gsap-char inline-block" aria-hidden="true">
-              {char}
-            </span>
-          ))}
-        </span>
+        <React.Fragment key={wIdx}>
+          <span className="inline-block whitespace-nowrap">
+            {Array.from(word).map((char, cIdx) => (
+              <span key={cIdx} className="gsap-char inline-block" aria-hidden="true">
+                {char}
+              </span>
+            ))}
+          </span>
+          {wIdx < wordList.length - 1 ? ' ' : null}
+        </React.Fragment>
       ))}
     </Tag>
   );
