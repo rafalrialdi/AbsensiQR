@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const QRCode = require('qrcode');
 const pool = require('../../config/database');
 const { sendSuccess, sendError } = require('../../utils/response');
@@ -94,6 +95,10 @@ const getQRCode = async (req, res) => {
       },
     });
 
+    await logAudit(req.user.id, 'GET_QR_CODE', 'locations', id, null, {
+      lokasi_nama: location.nama,
+    });
+
     return sendSuccess(res, 'QR code berhasil dibuat', {
       lokasi_id: location.id,
       nama: location.nama,
@@ -134,9 +139,12 @@ const regenerateQR = async (req, res) => {
       [newKodeQR, id]
     );
 
+    const oldPrefix = crypto.createHash('sha256').update(String(oldKodeQR)).digest('hex').slice(0, 12);
+    const newPrefix = crypto.createHash('sha256').update(String(newKodeQR)).digest('hex').slice(0, 12);
+
     await logAudit(req.user.id, 'REGENERATE_QR', 'locations', id,
-      { kode_qr: oldKodeQR },
-      { kode_qr: newKodeQR }
+      { kode_qr_sha256_prefix: oldPrefix },
+      { kode_qr_sha256_prefix: newPrefix }
     );
 
     // Generate new QR image

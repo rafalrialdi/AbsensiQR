@@ -48,4 +48,16 @@ const attendanceLimiter = rateLimit({
   },
 });
 
-module.exports = { generalLimiter, authLimiter, passwordLimiter, attendanceLimiter };
+const chatUploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 15,
+  keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : 'anonymous'),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    status: 'error',
+    message: 'Terlalu banyak unggahan file. Silakan coba lagi beberapa saat.',
+  },
+});
+
+module.exports = { generalLimiter, authLimiter, passwordLimiter, attendanceLimiter, chatUploadLimiter };

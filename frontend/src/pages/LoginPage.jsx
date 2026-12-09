@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Loader2, ArrowRight, AlertCircle } from 'lucide-react';
 import { api } from '../lib/api';
-import { getAuthToken, getAuthUser, setAuthSession } from '../lib/auth';
+import { clearAuthSession, getAuthToken, getAuthUser, setAuthSession } from '../lib/auth';
 import { Logo } from '../components/Logo';
 import { AnimatedHeading } from '../components/AnimatedHeading';
 
@@ -55,6 +55,7 @@ export default function LoginPage() {
     onSuccess: (res) => {
       const { token, user } = res.data || {};
       if (token && user) {
+        clearAuthSession();
         queryClient.clear();
         setAuthSession(token, user);
         if (user.role === 'admin') {

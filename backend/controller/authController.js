@@ -5,6 +5,8 @@ const { generateAccessToken } = require('../utils/tokens');
 const { getSignedUrl } = require('../utils/storage');
 const { logAudit } = require('../utils/audit');
 
+const DUMMY_BCRYPT_HASH = '$2b$12$4QM/yg.ddcI6TW8ay7k9nueA01Sp.RBFH.KOZud.cmE7fwMGwW92m';
+
 /**
  * POST /api/auth/login
  * Authenticate user with NIP/email and password
@@ -20,6 +22,8 @@ const login = async (req, res) => {
     );
 
     if (users.length === 0) {
+      // Constant-time mitigation against timing-based account enumeration
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
       return sendError(res, 'NIP/email atau password salah', 401);
     }
 
@@ -27,12 +31,23 @@ const login = async (req, res) => {
 
     // Check if user is active
     if (!user.aktif) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+      await logAudit(user.id, 'LOGIN_FAILED', 'users', user.id, null, {
+        reason: 'inactive',
+        ip: req.ip || null,
+        user_agent: req.get('user-agent') || null,
+      });
       return sendError(res, 'NIP/email atau password salah', 401);
     }
 
     // Compare password
     const isPasswordValid = await bcrypt.compare(password, user.password_hash);
     if (!isPasswordValid) {
+      await logAudit(user.id, 'LOGIN_FAILED', 'users', user.id, null, {
+        reason: 'invalid_password',
+        ip: req.ip || null,
+        user_agent: req.get('user-agent') || null,
+      });
       return sendError(res, 'NIP/email atau password salah', 401);
     }
 

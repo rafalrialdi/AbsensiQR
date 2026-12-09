@@ -60,8 +60,19 @@ function setupSocket(httpServer, corsOrigin) {
     }
   });
 
-  io.on('connection', (socket) => {
+  io.on('connection', async (socket) => {
     const { user } = socket;
+
+    // Limit concurrent sockets per user (max 5) to prevent connection flooding
+    try {
+      const existingSockets = await io.in(`user:${user.id}`).fetchSockets();
+      if (existingSockets.length >= 5) {
+        existingSockets[0].disconnect(true);
+      }
+    } catch {
+      // Ignore fetchSockets error on disconnect race
+    }
+
     console.log(`Socket connected: ${user.nama} (${user.role}) [${socket.id}]`);
 
     // Join personal room

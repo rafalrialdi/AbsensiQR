@@ -60,39 +60,54 @@ const createException = async (req, res) => {
       return sendError(res, 'User tidak ditemukan', 404);
     }
 
-    // Reject if tanggal already has attendance record
-    const [attendances] = await pool.query(
-      'SELECT id FROM attendances WHERE user_id = ? AND tanggal = ?',
-      [userId, tanggal]
-    );
+    // Transactional conflict check & insert
+    const conn = await pool.getConnection();
+    let result;
+    try {
+      await conn.beginTransaction();
 
-    if (attendances.length > 0) {
-      return sendError(res, 'Tidak dapat membuat exception: sudah ada data absensi pada tanggal tersebut', 400);
-    }
-
-    // Reject if duplicate exception exists
-    const [existing] = await pool.query(
-      'SELECT id FROM schedule_exceptions WHERE user_id = ? AND tanggal = ?',
-      [userId, tanggal]
-    );
-
-    if (existing.length > 0) {
-      return sendError(res, 'Exception sudah ada pada tanggal tersebut', 409);
-    }
-
-    // Verify shift_id exists if provided
-    if (shift_id) {
-      const [shifts] = await pool.query('SELECT id FROM shifts WHERE id = ? LIMIT 1', [shift_id]);
-      if (shifts.length === 0) {
-        return sendError(res, 'Shift tidak ditemukan', 400);
+      const [attendances] = await conn.query(
+        'SELECT id FROM attendances WHERE user_id = ? AND tanggal = ? FOR UPDATE',
+        [userId, tanggal]
+      );
+      if (attendances.length > 0) {
+        await conn.rollback();
+        return sendError(res, 'Tidak dapat membuat exception: sudah ada data absensi pada tanggal tersebut', 400);
       }
-    }
 
-    const [result] = await pool.query(
-      `INSERT INTO schedule_exceptions (user_id, tanggal, tipe, shift_id, catatan)
-       VALUES (?, ?, ?, ?, ?)`,
-      [userId, tanggal, tipe, shift_id || null, catatan || null]
-    );
+      const [existing] = await conn.query(
+        'SELECT id FROM schedule_exceptions WHERE user_id = ? AND tanggal = ? FOR UPDATE',
+        [userId, tanggal]
+      );
+      if (existing.length > 0) {
+        await conn.rollback();
+        return sendError(res, 'Exception sudah ada pada tanggal tersebut', 409);
+      }
+
+      if (shift_id) {
+        const [shifts] = await conn.query('SELECT id FROM shifts WHERE id = ? AND aktif = 1 LIMIT 1', [shift_id]);
+        if (shifts.length === 0) {
+          await conn.rollback();
+          return sendError(res, 'Shift tidak ditemukan atau tidak aktif', 400);
+        }
+      }
+
+      [result] = await conn.query(
+        `INSERT INTO schedule_exceptions (user_id, tanggal, tipe, shift_id, catatan)
+         VALUES (?, ?, ?, ?, ?)`,
+        [userId, tanggal, tipe, shift_id || null, catatan || null]
+      );
+
+      await conn.commit();
+    } catch (txErr) {
+      await conn.rollback().catch(() => {});
+      if (txErr.code === 'ER_DUP_ENTRY') {
+        return sendError(res, 'Exception sudah ada pada tanggal tersebut', 409);
+      }
+      throw txErr;
+    } finally {
+      conn.release();
+    }
 
     await logAudit(
       req.user.id,
@@ -183,43 +198,41 @@ const swapSchedule = async (req, res) => {
       return sendError(res, 'User tidak ditemukan', 404);
     }
 
-    // Reject if either date already has attendance record
-    const [attendances] = await pool.query(
-      'SELECT tanggal FROM attendances WHERE user_id = ? AND tanggal IN (?, ?)',
-      [userId, tanggal_libur, tanggal_masuk]
-    );
-
-    if (attendances.length > 0) {
-      const tanggalList = attendances.map((a) => toDateStr(a.tanggal)).join(', ');
-      return sendError(
-        res,
-        `Tidak dapat swap: sudah ada data absensi pada tanggal ${tanggalList}`,
-        400
-      );
-    }
-
-    // Check for existing exceptions on either date
-    const [existingExc] = await pool.query(
-      'SELECT id, tanggal FROM schedule_exceptions WHERE user_id = ? AND tanggal IN (?, ?)',
-      [userId, tanggal_libur, tanggal_masuk]
-    );
-
-    if (existingExc.length > 0) {
-      const tanggalList = existingExc.map((e) => toDateStr(e.tanggal)).join(', ');
-      return sendError(
-        res,
-        `Sudah ada exception pada tanggal ${tanggalList}. Hapus terlebih dahulu.`,
-        409
-      );
-    }
-
     const autoCatatan = catatan
       || `Tukar jadwal: libur ${tanggal_libur} ↔ masuk ${tanggal_masuk}`;
 
-    // Use a connection for transaction
+    // Use a connection for atomic transaction (checks inside transaction with FOR UPDATE)
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
+
+      const [attendances] = await conn.query(
+        'SELECT tanggal FROM attendances WHERE user_id = ? AND tanggal IN (?, ?) FOR UPDATE',
+        [userId, tanggal_libur, tanggal_masuk]
+      );
+      if (attendances.length > 0) {
+        await conn.rollback();
+        const tanggalList = attendances.map((a) => toDateStr(a.tanggal)).join(', ');
+        return sendError(
+          res,
+          `Tidak dapat swap: sudah ada data absensi pada tanggal ${tanggalList}`,
+          400
+        );
+      }
+
+      const [existingExc] = await conn.query(
+        'SELECT id, tanggal FROM schedule_exceptions WHERE user_id = ? AND tanggal IN (?, ?) FOR UPDATE',
+        [userId, tanggal_libur, tanggal_masuk]
+      );
+      if (existingExc.length > 0) {
+        await conn.rollback();
+        const tanggalList = existingExc.map((e) => toDateStr(e.tanggal)).join(', ');
+        return sendError(
+          res,
+          `Sudah ada exception pada tanggal ${tanggalList}. Hapus terlebih dahulu.`,
+          409
+        );
+      }
 
       // Create libur exception
       const [liburResult] = await conn.query(

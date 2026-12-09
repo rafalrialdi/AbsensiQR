@@ -1,7 +1,15 @@
+const path = require('path');
+const sharp = require('sharp');
 const pool = require('../config/database');
 const { sendSuccess, sendError } = require('../utils/response');
 const { getSignedUrl, getSignedUrls, uploadFile } = require('../utils/storage');
-const { validateAttachment } = require('../utils/fileValidation');
+const {
+  validateAttachment,
+  ALLOWED_IMAGE_TYPES,
+  ALLOWED_IMAGE_EXTENSIONS,
+  sanitizeFilename,
+} = require('../utils/fileValidation');
+const { trackPendingUpload } = require('../utils/pendingUploads');
 const { dayjs } = require('../utils/helpers');
 
 /**
@@ -134,19 +142,35 @@ async function uploadChatFile(req, res) {
       return sendError(res, validation.message, 400);
     }
 
+    let finalBuffer = buffer;
+    let finalMime = validation.detectedType || mimetype;
+    let finalExt = path.extname(originalname).toLowerCase();
+    let finalSize = size;
+
+    // Strip EXIF metadata on uploaded chat images
+    if (ALLOWED_IMAGE_TYPES.includes(finalMime)) {
+      finalBuffer = await sharp(buffer).rotate().jpeg({ quality: 85 }).toBuffer();
+      finalMime = 'image/jpeg';
+      finalExt = '.jpg';
+      finalSize = finalBuffer.length;
+    }
+
+    const safeName = sanitizeFilename(originalname, finalExt);
     const now = dayjs();
     const folder = `chat/${req.user.id}/${now.format('YYYY')}/${now.format('MM')}`;
 
-    const result = await uploadFile(buffer, folder, originalname, validation.detectedType || mimetype);
+    const result = await uploadFile(finalBuffer, folder, safeName, finalMime);
     if (result.error) {
       return sendError(res, 'Gagal mengunggah file', 500);
     }
 
+    trackPendingUpload(result.path);
+
     return sendSuccess(res, 'File berhasil diunggah', {
       path: result.path,
-      nama: originalname,
-      tipe: validation.detectedType || mimetype,
-      ukuran: size,
+      nama: safeName,
+      tipe: finalMime,
+      ukuran: finalSize,
     });
   } catch (error) {
     console.error('uploadChatFile error:', error);
@@ -179,8 +203,10 @@ async function getAttachment(req, res) {
     }
 
     const msg = messages[0];
-    const isImage = typeof msg.lampiran_tipe === 'string' && msg.lampiran_tipe.startsWith('image/');
-    const signedUrl = await getSignedUrl(msg.lampiran, 600, isImage ? false : (msg.lampiran_nama || true));
+    const objExt = path.extname(msg.lampiran).toLowerCase();
+    const isImage = ALLOWED_IMAGE_EXTENSIONS.includes(objExt);
+    const safeDownloadName = sanitizeFilename(msg.lampiran_nama, objExt);
+    const signedUrl = await getSignedUrl(msg.lampiran, 600, isImage ? false : (safeDownloadName || true));
 
     if (!signedUrl) {
       return sendError(res, 'Gagal membuat URL lampiran', 500);

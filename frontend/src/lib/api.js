@@ -1,6 +1,18 @@
 export const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 export const API_BASE_URL = API_ORIGIN ? `${API_ORIGIN}/api` : '/api';
 
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null;
+}
+
+export function triggerUnauthorized() {
+  if (unauthorizedHandler) {
+    unauthorizedHandler({ status: 401 });
+  }
+}
+
 export class ApiError extends Error {
   constructor(message, status, data = null) {
     super(message);
@@ -34,6 +46,7 @@ export async function api(path, { method = 'GET', body, headers: customHeaders =
   const data = contentType.includes('application/json') ? await res.json() : null;
 
   if (!res.ok) {
+    if (res.status === 401) triggerUnauthorized();
     const message = data?.message || `Request gagal (${res.status})`;
     throw new ApiError(message, res.status, data);
   }
@@ -50,6 +63,7 @@ export async function downloadFile(path, filename) {
   });
 
   if (!res.ok) {
+    if (res.status === 401) triggerUnauthorized();
     const data = await res.json().catch(() => null);
     throw new ApiError(data?.message || `Gagal mengunduh (${res.status})`, res.status, data);
   }

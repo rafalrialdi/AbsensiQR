@@ -56,6 +56,7 @@ app.use('/api/admin', require('./routes/admin/dashboardRoutes'));
 app.use('/api/admin', require('./routes/admin/manualAttendanceRoutes'));
 app.use('/api/admin', require('./routes/admin/rekapRoutes'));
 app.use('/api/admin', require('./routes/admin/chatRoutes'));
+app.use('/api/admin', require('./routes/admin/auditRoutes'));
 
 // Health check
 app.get('/api/health', (req, res) => {

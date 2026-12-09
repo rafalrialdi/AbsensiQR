@@ -44,9 +44,20 @@ const ALLOWED_TYPES = [
 const ACK_TIMEOUT_MS = 15000;
 const MAX_SEND_ATTEMPTS = 4;
 const RETRY_DELAYS = [2000, 5000, 10000];
-const OUTBOX_KEY = 'absensi.userChat.outbox.v1';
+const OUTBOX_KEY_PREFIX = 'absensi.userChat.outbox.v1';
 const OUTBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const OUTBOX_MAX = 50;
+
+function getOutboxKey() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const rawUser = window.localStorage.getItem('user');
+    const parsed = rawUser ? JSON.parse(rawUser) : null;
+    return parsed?.id ? `${OUTBOX_KEY_PREFIX}:${parsed.id}` : null;
+  } catch {
+    return null;
+  }
+}
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -99,9 +110,10 @@ function emitUserMessage(socket, payload) {
 }
 
 function readOutbox() {
-  if (typeof window === 'undefined') return [];
+  const key = getOutboxKey();
+  if (!key) return [];
   try {
-    const raw = window.localStorage.getItem(OUTBOX_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -126,16 +138,17 @@ function readOutbox() {
 }
 
 function writeOutbox(entries) {
-  if (typeof window === 'undefined') return;
+  const key = getOutboxKey();
+  if (!key) return;
   try {
     const persistable = entries
       .filter((m) => m && m.client_id && m.status !== 'sent')
       .slice(-OUTBOX_MAX);
     if (!persistable.length) {
-      window.localStorage.removeItem(OUTBOX_KEY);
+      window.localStorage.removeItem(key);
       return;
     }
-    window.localStorage.setItem(OUTBOX_KEY, JSON.stringify(persistable));
+    window.localStorage.setItem(key, JSON.stringify(persistable));
   } catch {
     // localStorage penuh / diblokir: outbox tetap jalan di memori.
   }
@@ -455,7 +468,12 @@ function ChatContent() {
             json = null;
           }
           if (xhr.status >= 200 && xhr.status < 300) resolve(json);
-          else reject(new Error(json?.message || 'Gagal mengunggah lampiran'));
+          else {
+            if (xhr.status === 401) {
+              import('../../lib/api').then((m) => m.triggerUnauthorized?.()).catch(() => {});
+            }
+            reject(new Error(json?.message || 'Gagal mengunggah lampiran'));
+          }
         };
         xhr.onerror = () => reject(new Error('Koneksi terputus saat mengunggah'));
         xhr.onabort = () => reject(new Error('Unggahan dibatalkan'));

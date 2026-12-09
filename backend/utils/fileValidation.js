@@ -23,6 +23,55 @@ const ALLOWED_DOCUMENT_EXTENSIONS = [
 ];
 const ALLOWED_ATTACHMENT_EXTENSIONS = [...ALLOWED_IMAGE_EXTENSIONS, ...ALLOWED_DOCUMENT_EXTENSIONS];
 
+const MIME_TO_EXTENSIONS = {
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'application/pdf': ['.pdf'],
+  'application/msword': ['.doc'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+  'application/vnd.ms-excel': ['.xls'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+  'application/vnd.ms-powerpoint': ['.ppt'],
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'],
+  'text/plain': ['.txt'],
+  'text/csv': ['.csv'],
+};
+
+const EXT_TO_MIME = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.txt': 'text/plain',
+  '.csv': 'text/csv',
+};
+
+function getMimeFromExt(ext) {
+  return EXT_TO_MIME[String(ext || '').toLowerCase()] || 'application/octet-stream';
+}
+
+function sanitizeFilename(rawName, forcedExt = '') {
+  const safeExt = ALLOWED_ATTACHMENT_EXTENSIONS.includes(String(forcedExt || '').toLowerCase())
+    ? String(forcedExt).toLowerCase()
+    : '';
+  const baseOnly = path.basename(String(rawName || 'lampiran'))
+    .replace(/[\x00-\x1f\x7f"\\/:*?<>|]/g, '_')
+    .trim();
+  const stem = safeExt && baseOnly.toLowerCase().endsWith(safeExt)
+    ? baseOnly.slice(0, -safeExt.length)
+    : baseOnly.replace(/\.[^.]+$/, '');
+  const cleanStem = (stem || 'lampiran').slice(0, 140);
+  return `${cleanStem}${safeExt}`;
+}
+
 // Dangerous extensions to always reject
 const DANGEROUS_EXTENSIONS = [
   '.exe', '.bat', '.cmd', '.sh', '.ps1', '.vbs', '.wsf', '.msi',
@@ -50,14 +99,22 @@ async function validateFileType(buffer, declaredMime) {
     detectedMime = detected.mime;
   } else {
     // For text files (txt, csv) file-type returns undefined
-    // Check if it's valid text content
     const ext = getExtFromMime(declaredMime);
     if (['.txt', '.csv'].includes(ext)) {
-      // Check if content is valid UTF-8 text (no null bytes in first 8KB)
-      const sample = buffer.slice(0, 8192);
-      const hasNullBytes = sample.includes(0x00);
-      if (!hasNullBytes) {
-        detectedMime = declaredMime;
+      // Scan entire buffer for null bytes or binary control chars, and reject active web markup
+      let isCleanText = true;
+      for (let i = 0; i < buffer.length; i++) {
+        const b = buffer[i];
+        if (b === 0x00 || (b >= 0x01 && b <= 0x08) || b === 0x0b || b === 0x0c || (b >= 0x0e && b <= 0x1f)) {
+          isCleanText = false;
+          break;
+        }
+      }
+      if (isCleanText) {
+        const textPreview = buffer.toString('utf8', 0, Math.min(buffer.length, 65536));
+        if (!/<(?:script|html|svg|iframe|object|embed|!doctype)\b|javascript:/i.test(textPreview)) {
+          detectedMime = declaredMime;
+        }
       }
     }
   }
@@ -69,27 +126,36 @@ async function validateFileType(buffer, declaredMime) {
   // Check if detected type is in allowed list
   if (!ALLOWED_ATTACHMENT_TYPES.includes(detectedMime)) {
     // Legacy Office formats (.doc, .xls, .ppt) are detected as OLE Compound File Binary (application/x-cfb)
+    // Reject VBA macro streams and Windows Installer MSI signatures
     if (detectedMime === 'application/x-cfb') {
       const legacyOfficeTypes = [
         'application/msword',
         'application/vnd.ms-excel',
         'application/vnd.ms-powerpoint',
       ];
-      if (legacyOfficeTypes.includes(declaredMime)) {
+      const hasMacroOrMsi =
+        buffer.includes(Buffer.from('_VBA_PROJECT')) ||
+        buffer.includes(Buffer.from('_\x00V\x00B\x00A\x00_\x00P\x00R\x00O\x00J\x00E\x00C\x00T')) ||
+        buffer.includes(Buffer.from('\x84\x10\x0c\x00\x00\x00\x00\x00\xc0\x00\x00\x00\x00\x00\x00F'));
+      if (legacyOfficeTypes.includes(declaredMime) && !hasMacroOrMsi) {
         return { valid: true, detectedType: declaredMime, message: 'OK' };
       }
     }
 
-    // Modern OOXML Office files (.docx, .xlsx, .pptx) may occasionally detect as application/zip:
-    // verify OOXML manifest marker "[Content_Types].xml" so plain .zip archives cannot bypass the ban.
+    // Modern OOXML Office files (.docx, .xlsx, .pptx) may detect as application/zip:
+    // verify ZIP local header, [Content_Types].xml, matching OOXML directory, and absence of vbaProject.bin
     if (detectedMime === 'application/zip') {
-      const officeTypes = [
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      ];
+      const ooxmlPartByMime = {
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'word/',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xl/',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'ppt/',
+      };
+      const expectedPart = ooxmlPartByMime[declaredMime];
+      const isZipHeader = buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
       const hasOoxmlManifest = buffer.includes(Buffer.from('[Content_Types].xml'));
-      if (officeTypes.includes(declaredMime) && hasOoxmlManifest) {
+      const hasExpectedPart = expectedPart && buffer.includes(Buffer.from(expectedPart));
+      const hasVbaMacro = buffer.includes(Buffer.from('vbaProject.bin'));
+      if (isZipHeader && expectedPart && hasOoxmlManifest && hasExpectedPart && !hasVbaMacro) {
         return { valid: true, detectedType: declaredMime, message: 'OK' };
       }
     }
@@ -147,6 +213,20 @@ async function validateAttachment(buffer, declaredMime, originalName, maxSizeMB 
 
   // Magic bytes check
   const result = await validateFileType(buffer, declaredMime);
+  if (!result.valid) {
+    return result;
+  }
+
+  // Enforce strict extension-to-detected-MIME match
+  const allowedExtsForMime = MIME_TO_EXTENSIONS[result.detectedType] || [];
+  if (!allowedExtsForMime.includes(ext)) {
+    return {
+      valid: false,
+      detectedType: result.detectedType,
+      message: `Ekstensi file "${ext}" tidak cocok dengan isi file yang terdeteksi`,
+    };
+  }
+
   return result;
 }
 
@@ -172,8 +252,12 @@ module.exports = {
   ALLOWED_IMAGE_TYPES,
   ALLOWED_DOCUMENT_TYPES,
   ALLOWED_ATTACHMENT_TYPES,
+  ALLOWED_IMAGE_EXTENSIONS,
+  ALLOWED_ATTACHMENT_EXTENSIONS,
   validateFileType,
   validateImageFile,
   validateAttachment,
   getExtFromMime,
+  getMimeFromExt,
+  sanitizeFilename,
 };

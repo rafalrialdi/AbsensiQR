@@ -137,9 +137,20 @@ const RETRY_DELAYS = [2000, 5000, 10000];
 const ACK_TIMEOUT_MS = 15000;
 
 // Outbox dipersist agar pesan yang belum terkirim tetap ada setelah refresh.
-const OUTBOX_STORAGE_KEY = 'absensi.adminChat.outbox.v1';
+const OUTBOX_STORAGE_KEY_PREFIX = 'absensi.adminChat.outbox.v1';
 const OUTBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const OUTBOX_MAX_ENTRIES = 50;
+
+function getAdminOutboxKey() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const rawUser = window.localStorage.getItem('user');
+    const parsed = rawUser ? JSON.parse(rawUser) : null;
+    return parsed?.id ? `${OUTBOX_STORAGE_KEY_PREFIX}:${parsed.id}` : null;
+  } catch {
+    return null;
+  }
+}
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -193,9 +204,10 @@ function cacheHasClientId(cache, clientId) {
 
 // Baca outbox dari localStorage; buang entri kedaluwarsa / tidak valid.
 function readStoredOutbox() {
-  if (typeof window === 'undefined') return [];
+  const key = getAdminOutboxKey();
+  if (!key) return [];
   try {
-    const raw = window.localStorage.getItem(OUTBOX_STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -222,16 +234,17 @@ function readStoredOutbox() {
 }
 
 function writeStoredOutbox(entries) {
-  if (typeof window === 'undefined') return;
+  const key = getAdminOutboxKey();
+  if (!key) return;
   try {
     const persistable = entries
       .filter((m) => m && m.client_id && m.conversation_id && m.status !== 'sent')
       .slice(-OUTBOX_MAX_ENTRIES);
     if (!persistable.length) {
-      window.localStorage.removeItem(OUTBOX_STORAGE_KEY);
+      window.localStorage.removeItem(key);
       return;
     }
-    window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(persistable));
+    window.localStorage.setItem(key, JSON.stringify(persistable));
   } catch {
     // localStorage bisa penuh / diblokir: abaikan, outbox tetap jalan di memori.
   }
@@ -403,7 +416,14 @@ export default function ChatPage() {
           cache: 'no-store',
         }
       );
-      if (!response.ok) throw new Error('Unduhan lampiran gagal. Coba lagi.');
+      if (!response.ok) {
+        if (response.status === 401) {
+          import('../../lib/api').then((m) => m.triggerUnauthorized?.()).catch(() => {});
+        }
+        const err = new Error('Unduhan lampiran gagal. Coba lagi.');
+        err.status = response.status;
+        throw err;
+      }
       const result = await response.json();
       const url = result?.data?.url;
       if (!url) throw new Error('Tautan unduhan lampiran tidak tersedia.');

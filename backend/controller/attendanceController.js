@@ -16,6 +16,7 @@ const {
 } = require('../utils/attendance');
 const { uploadFile, deleteFile, getSignedUrl } = require('../utils/storage');
 const { validateImageFile } = require('../utils/fileValidation');
+const { logAudit } = require('../utils/audit');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const BULAN_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -293,15 +294,20 @@ const submitAttendance = async (req, res) => {
       return sendError(res, 'Sesi absensi belum dibuka atau sudah berakhir untuk lokasi ini', 400);
     }
 
-    // 4. Validate GPS inputs before anything else (prevent NaN bypass)
-    const userLat = Number(latitude);
-    const userLon = Number(longitude);
-    const userAccuracy = Number(accuracy);
+    // 4. Validate GPS inputs before anything else (prevent NaN / empty-string Number('')===0 bypass)
+    const NUMERIC_RE = /^-?\d+(\.\d+)?$/;
+    const latStr = typeof latitude === 'string' || typeof latitude === 'number' ? String(latitude).trim() : '';
+    const lonStr = typeof longitude === 'string' || typeof longitude === 'number' ? String(longitude).trim() : '';
+    const accStr = typeof accuracy === 'string' || typeof accuracy === 'number' ? String(accuracy).trim() : '';
+
+    const userLat = NUMERIC_RE.test(latStr) ? Number(latStr) : NaN;
+    const userLon = NUMERIC_RE.test(lonStr) ? Number(lonStr) : NaN;
+    const userAccuracy = NUMERIC_RE.test(accStr) ? Number(accStr) : NaN;
 
     if (
       !Number.isFinite(userLat) || userLat < -90 || userLat > 90 ||
       !Number.isFinite(userLon) || userLon < -180 || userLon > 180 ||
-      !Number.isFinite(userAccuracy) || userAccuracy < 0
+      !Number.isFinite(userAccuracy) || userAccuracy <= 0
     ) {
       return sendError(res, 'Koordinat atau akurasi GPS tidak valid. Aktifkan GPS lalu coba lagi.', 400);
     }
@@ -359,10 +365,27 @@ const submitAttendance = async (req, res) => {
       }
       shiftRow = shifts[0];
 
-      // Night shift: if shift starts >= 20:00 and scan happens after midnight before noon, attribute to previous day
+      // Night shift: only roll back to yesterday if server-resolved schedule for yesterday
+      // actually uses an overnight shift AND current time is before that shift's jam_pulang.
       const [jamMasukHour] = String(shiftRow.jam_masuk).split(':').map(Number);
       if (jamMasukHour >= 20 && now.hour() < 12) {
-        tanggal = now.subtract(1, 'day').format('YYYY-MM-DD');
+        const yesterdayStr = now.subtract(1, 'day').format('YYYY-MM-DD');
+        const yesterdayJadwal = await terjadwal(user.id, yesterdayStr, hariKerja, user.shift_default_id);
+        const yesterdayShiftId = yesterdayJadwal.terjadwal ? (yesterdayJadwal.shiftId || user.shift_default_id) : null;
+        if (yesterdayShiftId) {
+          const [yShifts] = await pool.query(
+            'SELECT id, jam_masuk, jam_pulang FROM shifts WHERE id = ? AND aktif = 1',
+            [yesterdayShiftId]
+          );
+          if (yShifts.length > 0) {
+            const [yMasukH] = String(yShifts[0].jam_masuk).split(':').map(Number);
+            const [yPulangH, yPulangM] = String(yShifts[0].jam_pulang).split(':').map(Number);
+            const yEndTime = now.clone().hour(yPulangH).minute(yPulangM || 0).second(0);
+            if (yMasukH >= 20 && !now.isAfter(yEndTime)) {
+              tanggal = yesterdayStr;
+            }
+          }
+        }
       }
     }
 
@@ -443,6 +466,16 @@ const submitAttendance = async (req, res) => {
       shiftRow.toleransi_menit
     );
 
+    // Re-verify session is still open after sharp/Supabase I/O (TOCTOU guard)
+    const sesiNow = await sesiTerbuka(lokasi.id);
+    if (!sesiNow.terbuka) {
+      if (uploadedPath) {
+        await deleteFile(uploadedPath);
+        uploadedPath = null;
+      }
+      return sendError(res, 'Sesi absensi sudah ditutup untuk lokasi ini', 400);
+    }
+
     const waktuScanUtc = now.utc().format('YYYY-MM-DD HH:mm:ss');
     let result;
     try {
@@ -466,6 +499,14 @@ const submitAttendance = async (req, res) => {
       }
       throw insertErr;
     }
+
+    await logAudit(user.id, 'SUBMIT_ATTENDANCE', 'attendances', result.insertId, null, {
+      tanggal,
+      shift_id: shiftRow.id,
+      lokasi_id: lokasi.id,
+      status,
+      jarak_meter: jarakBulat,
+    });
 
     const [createdRecord] = await pool.query(
       `SELECT a.*, s.nama AS shift_nama, s.jam_masuk, s.jam_pulang, s.toleransi_menit,

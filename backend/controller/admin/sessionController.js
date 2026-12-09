@@ -197,26 +197,36 @@ const openSession = async (req, res) => {
  * Close attendance session for a location
  */
 const closeSession = async (req, res) => {
+  const conn = await pool.getConnection();
   try {
     const { lokasi_id } = req.body;
+    await conn.beginTransaction();
 
-    // Find active session for location
-    const [activeSessions] = await pool.query(
-      'SELECT id FROM attendance_sessions WHERE lokasi_id = ? AND aktif = 1',
+    // Lock active session for location
+    const [activeSessions] = await conn.query(
+      'SELECT id FROM attendance_sessions WHERE lokasi_id = ? AND aktif = 1 FOR UPDATE',
       [lokasi_id]
     );
 
     if (activeSessions.length === 0) {
+      await conn.rollback();
       return sendError(res, 'Tidak ada sesi aktif untuk lokasi ini', 404);
     }
 
-    // Close the session
-    await pool.query(
-      'UPDATE attendance_sessions SET aktif = 0, ditutup_pada = NOW() WHERE lokasi_id = ? AND aktif = 1',
-      [lokasi_id]
+    const sessionId = activeSessions[0].id;
+    const [updateRes] = await conn.query(
+      'UPDATE attendance_sessions SET aktif = 0, ditutup_pada = NOW() WHERE id = ? AND aktif = 1',
+      [sessionId]
     );
 
-    await logAudit(req.user.id, 'TUTUP_SESI', 'attendance_sessions', activeSessions[0].id, { aktif: 1 }, { aktif: 0 });
+    if (updateRes.affectedRows === 0) {
+      await conn.rollback();
+      return sendError(res, 'Sesi sudah ditutup sebelumnya', 409);
+    }
+
+    await conn.commit();
+
+    await logAudit(req.user.id, 'TUTUP_SESI', 'attendance_sessions', sessionId, { aktif: 1 }, { aktif: 0 });
 
     const io = req.app.get('io');
     if (io) {
@@ -228,8 +238,11 @@ const closeSession = async (req, res) => {
 
     return sendSuccess(res, 'Sesi absensi berhasil ditutup');
   } catch (error) {
+    await conn.rollback().catch(() => {});
     console.error('Close session error:', error);
     return sendError(res, 'Terjadi kesalahan pada server', 500);
+  } finally {
+    conn.release();
   }
 };
 

@@ -13,4 +13,5 @@ stitch_absensi_qr_web_app/
 
 # Artefak lokal / QA (tidak perlu masuk repo)
 .playwright-mcp/
+docs/screenshots/
 graphify-out/cache/

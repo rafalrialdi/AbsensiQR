@@ -8,11 +8,20 @@ const {
   parseHariKerja,
 } = require('../../utils/attendance');
 const { getSignedUrls } = require('../../utils/storage');
+const { logAudit } = require('../../utils/audit');
 const ExcelJS = require('exceljs');
 const { stringify } = require('csv-stringify');
 
 const BULAN_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function neutralizeFormula(value) {
+  if (typeof value !== 'string') return value;
+  if (/^[\s]*[=+\-@\t\r]/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
 
 function stringifyCsv(rows) {
   return new Promise((resolve, reject) => {
@@ -355,14 +364,21 @@ async function exportRekapDetail(req, res) {
     const columns = ['Tanggal', 'Nama', 'NIP/Email', 'Shift', 'Waktu Absen', 'Status', 'Jarak (m)', 'Sumber'];
     const rows = records.map((r) => [
       toDateStr(r.tanggal),
-      r.nama,
-      r.nip_email,
-      r.shift_nama,
+      neutralizeFormula(r.nama),
+      neutralizeFormula(r.nip_email),
+      neutralizeFormula(r.shift_nama),
       r.waktu_scan ? dayjs(r.waktu_scan).tz(tz).format('HH:mm:ss') : '-',
-      r.status,
+      neutralizeFormula(r.status),
       r.jarak_meter != null ? parseFloat(r.jarak_meter).toFixed(1) : '-',
-      r.sumber,
+      neutralizeFormula(r.sumber),
     ]);
+
+    await logAudit(req.user.id, 'EXPORT_REKAP_DETAIL', 'attendances', null, null, {
+      format,
+      start_date: start_date || null,
+      end_date: end_date || null,
+      row_count: rows.length,
+    });
 
     if (format === 'xlsx') {
       const workbook = new ExcelJS.Workbook();
@@ -419,8 +435,8 @@ async function exportRekapRingkasan(req, res) {
 
     const columns = ['Nama', 'NIP/Email', 'Hari Terjadwal', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpha'];
     const rows = result.map((r) => [
-      r.nama,
-      r.nip_email,
+      neutralizeFormula(r.nama),
+      neutralizeFormula(r.nip_email),
       r.hari_terjadwal,
       r.hadir,
       r.terlambat,
@@ -428,6 +444,12 @@ async function exportRekapRingkasan(req, res) {
       r.sakit,
       r.alpha,
     ]);
+
+    await logAudit(req.user.id, 'EXPORT_REKAP_RINGKASAN', 'attendances', null, null, {
+      format,
+      bulan,
+      row_count: rows.length,
+    });
 
     if (format === 'xlsx') {
       const workbook = new ExcelJS.Workbook();

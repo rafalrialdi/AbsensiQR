@@ -4,8 +4,10 @@
  */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const pool = require('../config/database');
+const { generateRandomCode } = require('../utils/helpers');
 
 async function seed() {
   const connection = await pool.getConnection();
@@ -55,6 +57,13 @@ async function seed() {
       // Verify tables exist
       const [tables] = await connection.query('SHOW TABLES');
       console.log(`  ✅ Schema imported (${tables.length} tables in ${process.env.DB_NAME})\n`);
+
+      // Overwrite initial seeded location kode_qr with CSPRNG value
+      const [seededLocs] = await connection.query('SELECT id FROM locations');
+      for (const loc of seededLocs) {
+        const csprngQr = generateRandomCode(24);
+        await connection.query('UPDATE locations SET kode_qr = ? WHERE id = ?', [csprngQr, loc.id]);
+      }
     } else {
       console.log('  ⚠️  Schema file not found, skipping import\n');
     }
@@ -67,73 +76,76 @@ async function seed() {
     if (admins.length > 0) {
       console.log('👤 Admin already exists, skipping admin creation\n');
     } else {
-      // Create initial admin
-      const adminData = {
-        nama: 'Admin Utama',
-        nip_email: 'admin@absensi.com',
-        password: 'admin123',
-        role: 'admin',
-      };
+      const isProd = process.env.NODE_ENV === 'production';
+      const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@absensi.com';
+      let adminPassword = process.env.SEED_ADMIN_PASSWORD || '';
 
-      const passwordHash = await bcrypt.hash(adminData.password, 12);
+      if (isProd && adminPassword.length < 12) {
+        throw new Error('SEED_ADMIN_PASSWORD minimal 12 karakter wajib diset di environment production.');
+      }
+      if (!adminPassword) {
+        adminPassword = crypto.randomBytes(12).toString('base64url');
+      }
+
+      const passwordHash = await bcrypt.hash(adminPassword, 12);
 
       await connection.query(
         `INSERT INTO users (nama, nip_email, password_hash, role)
          VALUES (?, ?, ?, ?)`,
-        [adminData.nama, adminData.nip_email, passwordHash, adminData.role]
+        ['Admin Utama', adminEmail, passwordHash, 'admin']
       );
 
       console.log('👤 Admin created:');
-      console.log(`   NIP/Email : ${adminData.nip_email}`);
-      console.log(`   Password  : ${adminData.password}\n`);
+      console.log(`   NIP/Email : ${adminEmail}`);
+      console.log('   Password  : [diset dari SEED_ADMIN_PASSWORD atau random CSPRNG; tidak dicetak ke log]\n');
     }
 
-    // 3. Create a test user
-    const [existingUsers] = await connection.query(
-      "SELECT id FROM users WHERE role = 'user' LIMIT 1"
-    );
-
-    if (existingUsers.length > 0) {
-      console.log('👤 Test user already exists, skipping\n');
-    } else {
-      const userData = {
-        nama: 'Andi Pratama',
-        nip_email: 'andi.pratama@perusahaan.co.id',
-        password: 'user1234',
-        role: 'user',
-        nik: 'KRY-2024-0001',
-        jabatan: 'Staff IT',
-        departemen: 'IT',
-        penempatan: 'Kantor Pusat',
-        atasan_langsung: 'Admin Utama',
-      };
-
-      const passwordHash = await bcrypt.hash(userData.password, 12);
-
-      // Get first active shift
-      const [shifts] = await connection.query(
-        'SELECT id FROM shifts WHERE aktif = 1 LIMIT 1'
-      );
-      const shiftId = shifts.length > 0 ? shifts[0].id : null;
-
-      await connection.query(
-        `INSERT INTO users (nama, nip_email, password_hash, role,
-         nik, jabatan, departemen, penempatan, atasan_langsung,
-         tanggal_mulai, hari_kerja, shift_default_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?, ?)`,
-        [
-          userData.nama, userData.nip_email, passwordHash, userData.role,
-          userData.nik, userData.jabatan, userData.departemen,
-          userData.penempatan, userData.atasan_langsung,
-          JSON.stringify([1, 2, 3, 4, 5, 6]), // Senin-Sabtu
-          shiftId,
-        ]
+    // 3. Create a test user only in non-production when explicitly enabled
+    if (process.env.NODE_ENV !== 'production' && process.env.SEED_DEMO_USER === 'true') {
+      const [existingUsers] = await connection.query(
+        "SELECT id FROM users WHERE role = 'user' LIMIT 1"
       );
 
-      console.log('👤 Test user created:');
-      console.log(`   NIP/Email : ${userData.nip_email}`);
-      console.log(`   Password  : ${userData.password}`);
-      console.log(`   NIK       : ${userData.nik}\n`);
+      if (existingUsers.length > 0) {
+        console.log('👤 Test user already exists, skipping\n');
+      } else {
+        const demoEmail = process.env.SEED_DEMO_EMAIL || 'karyawan.demo@perusahaan.local';
+        const demoPassword = process.env.SEED_DEMO_PASSWORD || crypto.randomBytes(12).toString('base64url');
+        const userData = {
+          nama: 'Andi Pratama',
+          nip_email: demoEmail,
+          role: 'user',
+          nik: 'KRY-2024-0001',
+          jabatan: 'Staff IT',
+          departemen: 'IT',
+          penempatan: 'Kantor Pusat',
+          atasan_langsung: 'Admin Utama',
+        };
+
+        const passwordHash = await bcrypt.hash(demoPassword, 12);
+
+        const [shifts] = await connection.query(
+          'SELECT id FROM shifts WHERE aktif = 1 LIMIT 1'
+        );
+        const shiftId = shifts.length > 0 ? shifts[0].id : null;
+
+        await connection.query(
+          `INSERT INTO users (nama, nip_email, password_hash, role,
+           nik, jabatan, departemen, penempatan, atasan_langsung,
+           tanggal_mulai, hari_kerja, shift_default_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?, ?)`,
+          [
+            userData.nama, userData.nip_email, passwordHash, userData.role,
+            userData.nik, userData.jabatan, userData.departemen,
+            userData.penempatan, userData.atasan_langsung,
+            JSON.stringify([1, 2, 3, 4, 5, 6]),
+            shiftId,
+          ]
+        );
+
+        console.log('👤 Demo user created (non-production):');
+        console.log(`   NIP/Email : ${userData.nip_email}\n`);
+      }
     }
 
     console.log('✅ Seed completed successfully!');

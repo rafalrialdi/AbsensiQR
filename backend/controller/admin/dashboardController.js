@@ -48,10 +48,12 @@ async function getDashboard(req, res) {
       pool.query("SELECT nilai FROM settings WHERE kunci = 'durasi_sesi_menit' LIMIT 1"),
     ]);
 
-    // Filter: only users scheduled today
+    // Filter: only users scheduled today & participant set
+    const pesertaIds = new Set();
     const scheduledUsers = [];
     for (const user of allUsers) {
       if (!isPesertaAbsen(user)) continue;
+      pesertaIds.add(user.id);
       const mulai = toDateStr(user.tanggal_mulai);
       const berhenti = toDateStr(user.tanggal_berhenti);
       if (mulai && today < mulai) continue;
@@ -64,11 +66,12 @@ async function getDashboard(req, res) {
     }
 
     const totalScheduled = scheduledUsers.length;
+    const participantTodayAttendances = todayAttendances.filter((att) => pesertaIds.has(att.user_id));
 
-    // Count by status
+    // Count by status (participants only, consistent with totalScheduled)
     let hadir = 0, terlambat = 0, izinSakit = 0;
     const attendedUserIds = new Set();
-    for (const att of todayAttendances) {
+    for (const att of participantTodayAttendances) {
       attendedUserIds.add(att.user_id);
       if (att.status === 'Hadir') hadir++;
       else if (att.status === 'Terlambat') terlambat++;
@@ -284,8 +287,9 @@ async function getDashboardGrafik(req, res) {
     // persis sama dengan lima kartu angka: record hari ini dihitung apa adanya,
     // sedangkan "terjadwal" hanya dari peserta absen.
     const terjadwalHariIni = userTerjadwal(today);
+    const pesertaIdSet = new Set(peserta.map((p) => p.id));
     const recordHariIni = attendances.filter(
-      (row) => toDateStr(row.tanggal) === today
+      (row) => toDateStr(row.tanggal) === today && pesertaIdSet.has(row.user_id)
     );
     const userIdSudahAbsen = new Set(recordHariIni.map((r) => r.user_id));
 

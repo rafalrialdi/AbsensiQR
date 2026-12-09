@@ -1,6 +1,9 @@
+const path = require('path');
 const pool = require('../../config/database');
 const { sendSuccess, sendError } = require('../../utils/response');
 const { getSignedUrl, getSignedUrls } = require('../../utils/storage');
+const { sanitizeFilename } = require('../../utils/fileValidation');
+const { logAudit } = require('../../utils/audit');
 
 /**
  * GET /api/admin/conversations
@@ -229,12 +232,21 @@ async function downloadConversationAttachment(req, res) {
     if (!rows.length) return sendError(res, 'Lampiran tidak ditemukan', 404);
 
     // TTL pendek: link hanya berlaku beberapa menit setelah diklik.
-    const signedUrl = await getSignedUrl(rows[0].lampiran, 120, rows[0].lampiran_nama || true);
+    const objExt = path.extname(rows[0].lampiran).toLowerCase();
+    const safeDownloadName = rows[0].lampiran_nama
+      ? sanitizeFilename(rows[0].lampiran_nama, objExt)
+      : null;
+    const signedUrl = await getSignedUrl(rows[0].lampiran, 120, safeDownloadName || true);
     if (!signedUrl) return sendError(res, 'Gagal menyiapkan unduhan lampiran', 500);
+
+    await logAudit(req.user.id, 'DOWNLOAD_CHAT_ATTACHMENT', 'messages', messageId, null, {
+      conversation_id: conversationId,
+      lampiran: rows[0].lampiran,
+    });
 
     return sendSuccess(res, 'URL unduhan lampiran berhasil dibuat', {
       url: signedUrl,
-      nama: rows[0].lampiran_nama || null,
+      nama: safeDownloadName,
       expires_in: 120,
     });
   } catch (error) {

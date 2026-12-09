@@ -32,6 +32,10 @@ const changePassword = async (req, res) => {
     // Verify old password
     const isOldPasswordValid = await bcrypt.compare(password_lama, user.password_hash);
     if (!isOldPasswordValid) {
+      await logAudit(userId, 'CHANGE_PASSWORD_FAILED', 'users', userId, null, {
+        ip: req.ip || null,
+        user_agent: req.get('user-agent') || null,
+      });
       return sendError(res, 'Password lama tidak sesuai', 400);
     }
 
@@ -61,6 +65,12 @@ const changePassword = async (req, res) => {
       token_version: newTokenVersion,
     };
     const token = generateAccessToken(tokenPayload);
+
+    // Disconnect all pre-existing Socket.IO sessions after token_version bump
+    const io = req.app.get('io');
+    if (io) {
+      io.in(`user:${userId}`).disconnectSockets(true);
+    }
 
     await logAudit(userId, 'CHANGE_PASSWORD', 'users', userId, null, null);
 

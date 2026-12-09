@@ -1,6 +1,7 @@
 const { supabase, BUCKET } = require('../config/supabase');
 const { v4: uuidv4 } = require('uuid');
 const path = require('path');
+const { getExtFromMime, ALLOWED_ATTACHMENT_EXTENSIONS } = require('./fileValidation');
 
 /**
  * Upload file to Supabase Storage
@@ -11,7 +12,11 @@ const path = require('path');
  * @returns {Promise<{path: string, error: string|null}>}
  */
 async function uploadFile(fileBuffer, folder, originalName, contentType) {
-  const ext = path.extname(originalName).toLowerCase() || '.bin';
+  const mimeExt = getExtFromMime(contentType);
+  const origExt = path.extname(originalName || '').toLowerCase();
+  const ext = mimeExt !== '.bin'
+    ? mimeExt
+    : (ALLOWED_ATTACHMENT_EXTENSIONS.includes(origExt) ? origExt : '.bin');
   const fileName = `${uuidv4()}${ext}`;
   const filePath = `${folder}/${fileName}`;
 
@@ -71,8 +76,11 @@ async function getSignedUrl(filePath, expiresIn = 600, download = false) {
  * @param {string} originalName - Original file name (for extension)
  * @returns {Promise<{path: string|null, error: string|null}>}
  */
-async function copyFile(srcPath, destFolder, originalName) {
-  const ext = path.extname(originalName || srcPath).toLowerCase() || '.bin';
+async function copyFile(srcPath, destFolder) {
+  const ext = path.extname(srcPath || '').toLowerCase();
+  if (!ALLOWED_ATTACHMENT_EXTENSIONS.includes(ext)) {
+    return { path: null, error: 'Ekstensi file sumber tidak diizinkan' };
+  }
   const fileName = `${uuidv4()}${ext}`;
   const destPath = `${destFolder}/${fileName}`;
 
