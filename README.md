@@ -138,6 +138,19 @@ npm run build    # Production build Vite ke folder dist/
 
 ---
 
+## Akun Uji Coba
+
+- **Admin**:
+  - NIP / Email: `admin@absensi.com`
+  - Password: `admin123`
+  - Role: `admin`
+- **Karyawan**:
+  - NIP / Email: `andi.pratama@perusahaan.co.id`
+  - Password: `user1234`
+  - Role: `user`
+
+---
+
 ## Panduan Singkat Deploy
 
 1. **Backend (Render / Railway / VPS)**:
