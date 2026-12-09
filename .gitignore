@@ -10,3 +10,7 @@ Thumbs.db
 backend.md/
 frontend.md/
 stitch_absensi_qr_web_app/
+
+# Artefak lokal / QA (tidak perlu masuk repo)
+.playwright-mcp/
+graphify-out/cache/

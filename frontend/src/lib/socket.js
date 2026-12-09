@@ -18,7 +18,7 @@ export function getSocket() {
 
   socketInstance = io(API_ORIGIN || '/', {
     auth: { token },
-    transports: ['websocket', 'polling'],
+    transports: ['polling', 'websocket'],
   });
 
   return socketInstance;
